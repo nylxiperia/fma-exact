@@ -48,16 +48,16 @@ assert res_mono.verify("sigmoid")["decreases"] == 0
 ### CLI
 
 ```bash
-# Built-in function + Level-3 .cert + PTX
-fma-exact synth --fn exp2 --domain 0,0.99609375 --fmt bf16 --degree 2 --certify --ptx sm_120
+# 1. Built-in function + Level-3 .cert saved to disk + Blackwell PTX
+fma-exact synth --fn exp2 --domain 0,0.99609375 --fmt bf16 --degree 2 --certify --cert-out exp2_bf16_d2.cert --ptx sm_120
 
-# Custom safe math expression
-fma-exact synth --expr "1 / (1 + exp(-x))" --domain -2,2 --fmt e4m3 --degree 3 --mono
+# 2. Custom safe math expression (use --domain=-lo,hi for negative lower bounds)
+fma-exact synth --expr "1 / (1 + exp(-x))" --domain=-2,2 --fmt e4m3 --degree 3 --mono
 
-# Verify any FMA1 .cert file independently
+# 3. Verify any FMA1 .cert file independently
 fma-exact verify-cert results/certs/exp2_bf16_d2_horner.cert
 
-# List supported formats, shapes, trees, and built-in functions
+# 4. List supported formats, shapes, trees, and built-in functions
 fma-exact list
 ```
 
@@ -82,13 +82,15 @@ $py = Join-Path $PWD '.venv\Scripts\python.exe'
 ## Verification & reproduction
 
 ```powershell
-# 1. Build and run all 14 Rust release tests (offline, zero external crates)
-cargo build --release --offline
-cargo test --release
+# 1. Build and run all 14 pure-Rust core release tests (zero direct crate dependencies)
+cargo build --release -p fma-exact
+cargo test --release -p fma-exact
 
-# 1b. Build Python extension locally and run pytest suite
-maturin develop --release
-pytest -v
+# 1b. Build Python wheel locally and run pytest suite (inside .venv)
+& $py -m pip install maturin pytest
+.\.venv\Scripts\maturin.exe build --release --out dist
+& $py -m pip install --force-reinstall dist\*.whl
+& $py -m pytest -v
 
 # 2. Independently replay all 400,000 finite + 2,048 special rational FMA tests
 #    and all 167 Phase 1 coefficient tuples (4,194,154 native output encodings)
@@ -122,9 +124,10 @@ Note on regeneration scope: `scripts/run_phase2.py --search` re-runs the winning
 
 ## Reading certification statuses
 
-- `PROVEN_GLOBAL_OPTIMAL`: exhaustive strict-improvement query returned UNSAT over all finite free coefficients for the specified domain, schedule, and constraints (50 distinct Phase 1 rows, plus Phase 2 joint split proofs).
-- `PROVEN_OPTIMAL_IN_BOX`: UNSAT certified within the reported closed ordinal box of radius `R` around each winning coefficient (all 16 D5/D6 Suite A rows, `R` in 2–180; signed-cubic negative half `R = 96`). All 57 Phase 1 timed-out sub-calls (53 in D5/D6, 1 in D4, 1 in Suite B, 2 in Suite C) are preserved in [results/phase1_summary.json](results/phase1_summary.json).
-- `IMPROVED_INCUMBENT`: verified improvement without an UNSAT proof (unused in final reported winners).
+- `PROVEN_GLOBAL_OPTIMAL`: exhaustive strict-improvement query returned UNSAT under rigorous interval target enclosures over all finite free coefficients for the specified domain, schedule, and constraints (50 distinct Phase 1 rows, plus Phase 2 joint split proofs).
+- `PROVEN_OPTIMAL_IN_BOX`: UNSAT certified under rigorous interval enclosures within the reported closed ordinal box of radius `R` around each winning coefficient (or with `pin_first=True`; all 16 D5/D6 Suite A rows, `R` in 2–180; signed-cubic negative half `R = 96`). All 57 Phase 1 timed-out sub-calls (53 in D5/D6, 1 in D4, 1 in Suite B, 2 in Suite C) are preserved in [results/phase1_summary.json](results/phase1_summary.json).
+- `PROVEN_F64_GLOBAL` / `PROVEN_F64_IN_BOX`: binary64-guided search completed without an independent interval enclosure oracle (for arbitrary Python callbacks without `interval_fn`).
+- `HEURISTIC_TIMEOUT` / `INFEASIBLE`: search/proof deadline reached before UNSAT proof, or proven no feasible polynomial exists.
 
 ## Repository map
 

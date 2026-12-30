@@ -38,15 +38,16 @@ impl Builder<'_> {
     fn raw(&self, u: u16, c: &[u16; 4]) -> u16 {
         let f = self.s.f;
         let m = |a, b| mad(f, u, a, b);
-        if self.s.tree == Tree::Estrin {
+        let y = if self.s.tree == Tree::Estrin {
             let h = if self.n == 4 { m(c[3], c[2]) } else { c[2] };
-            return mad(f, f.mul_rn(u, u), h, m(c[1], c[0]));
-        }
-        let y = match self.n {
-            2 => m(c[1], c[0]),
-            3 => m(m(c[2], c[1]), c[0]),
-            4 => m(m(m(c[3], c[2]), c[1]), c[0]),
-            _ => unreachable!(),
+            mad(f, f.mul_rn(u, u), h, m(c[1], c[0]))
+        } else {
+            match self.n {
+                2 => m(c[1], c[0]),
+                3 => m(m(c[2], c[1]), c[0]),
+                4 => m(m(m(c[3], c[2]), c[1]), c[0]),
+                _ => unreachable!(),
+            }
         };
         match self.s.shape {
             Shape::Tanh => m(y, 0),
@@ -105,7 +106,7 @@ impl Builder<'_> {
         self.bytes.extend(x.to_le_bytes());
         self.bytes.extend(y.to_le_bytes());
     }
-    fn visit(&mut self, d: Box4) {
+    fn visit(&mut self, d: Box4) -> Result<(), String> {
         let f = self.s.f;
         let lo = d.map(|r| f.from_ord(r.0));
         let hi = d.map(|r| f.from_ord(r.1));
@@ -125,17 +126,20 @@ impl Builder<'_> {
             && self.start == 0
             && let Some(x) = self.fail(0, &lo, &hi)
         {
-            return self.leaf(0, x);
+            self.leaf(0, x);
+            return Ok(());
         }
         for &u in self.hot.iter().take(if fine { 16 } else { 6 }) {
             if let Some(x) = self.fail(u, &lo, &hi) {
-                return self.leaf(u, x);
+                self.leaf(u, x);
+                return Ok(());
             }
         }
         if self.mono && fine {
             for &u in &self.pairs {
                 if let Some(pair) = self.conflict(u, &lo, &hi) {
-                    return self.inverted(u, pair);
+                    self.inverted(u, pair);
+                    return Ok(());
                 }
             }
         }
@@ -144,30 +148,34 @@ impl Builder<'_> {
         if self.mono && (fixed || width < 0.0004) {
             for u in (self.start.max(f.half()) + 1..=self.s.clamp).rev() {
                 if let Some(pair) = self.conflict(u, &lo, &hi) {
-                    return self.inverted(u, pair);
+                    self.inverted(u, pair);
+                    return Ok(());
                 }
             }
         }
         if fixed || (!self.mono && width < 0.00025) {
             for u in (self.start.max(f.one().saturating_sub(5 << f.frac))..=self.s.clamp).rev() {
                 if let Some(x) = self.fail(u, &lo, &hi) {
-                    return self.leaf(u, x);
+                    self.leaf(u, x);
+                    return Ok(());
                 }
             }
         }
         if fixed {
             for u in (self.start..=self.s.clamp).rev() {
                 if let Some(x) = self.fail(u, &lo, &hi) {
-                    return self.leaf(u, x);
+                    self.leaf(u, x);
+                    return Ok(());
                 }
                 if self.mono
                     && u > self.start
                     && let Some(p) = self.conflict(u, &lo, &hi)
                 {
-                    return self.inverted(u, p);
+                    self.inverted(u, p);
+                    return Ok(());
                 }
             }
-            panic!("feasible subproblem: {lo:?}")
+            return Err(format!("certificate goal is feasible at {lo:?}"));
         }
         // Peel off a factor of four when a box spans many binades.
         // Ordinal bisection alone creates very wide cancellation boxes.
@@ -183,25 +191,64 @@ impl Builder<'_> {
         self.bytes.extend((mid as i16).to_le_bytes());
         let mut a = d;
         a[k].1 = mid;
-        self.visit(a);
+        self.visit(a)?;
         let mut b = d;
         b[k].0 = mid + 1;
-        self.visit(b);
+        self.visit(b)
     }
 }
 
-pub fn export(
+pub fn try_export(
     s: Schedule,
     start: u16,
     g: &[Goals],
     n: usize,
     mono: bool,
     cut: Option<u16>,
-) -> Vec<u8> {
-    assert!((2..=4).contains(&n));
-    assert!(!mono || matches!(s.shape, Shape::Centered | Shape::Offset));
+) -> Result<Vec<u8>, String> {
+    let f = s.f;
+    if !matches!(
+        s.shape,
+        Shape::General | Shape::Exp2 | Shape::Centered | Shape::Offset | Shape::Tanh
+    ) {
+        return Err(format!("unsupported certificate shape {:?}", s.shape));
+    }
+    if !(2..=4).contains(&n) {
+        return Err(format!("certificate export supports 2..=4 coefficients (got {n})"));
+    }
+    if s.tree == Tree::Estrin && !(3..=4).contains(&n) {
+        return Err(format!(
+            "Estrin certificate export supports 3..=4 coefficients (got {n})"
+        ));
+    }
+    if start >= f.limit || s.clamp >= f.limit || start > s.clamp {
+        return Err("invalid nonnegative encoding range [start, clamp]".into());
+    }
+    if g.len() != (s.clamp - start) as usize + 1 {
+        return Err("goals length must match clamp - start + 1".into());
+    }
+    if s.tree == Tree::Estrin && f.mul_rn(s.clamp, s.clamp) >= f.limit {
+        return Err("Estrin certificate requires x^2 to remain finite over the domain".into());
+    }
+    if mono && !matches!(s.shape, Shape::Centered | Shape::Offset) {
+        return Err("monotone certificate export supports Centered and Offset shapes".into());
+    }
+    let Span(min_o, max_o) = f.finite();
+    for (i, &[gp, gn]) in g.iter().enumerate() {
+        for r in [gp, gn] {
+            if !r.empty() && (r.0 < min_o || r.1 > max_o) {
+                return Err(format!("goal span at row {i} exceeds finite ordinal range"));
+            }
+        }
+    }
+    if let Some(m) = cut
+        && (s.shape != Shape::Offset || n != 3 || s.tree != Tree::Horner || m <= start || m >= s.clamp)
+    {
+        return Err("cut requires Offset Horner 3-coeff schedule with start < cut < clamp".into());
+    }
+
     let mut bytes = vec![];
-    let mut prove = |s: Schedule, start: u16, g: &[Goals], base| {
+    let mut prove = |s: Schedule, start: u16, g: &[Goals], base| -> Result<usize, String> {
         let f = s.f;
         let x = f.value(s.clamp) * 0.8;
         let mut b = Builder {
@@ -230,11 +277,10 @@ pub fn export(
                 b.hot.push(u)
             }
         }
-        b.visit([f.finite(); 4]);
-        b.bytes.len()
+        b.visit([f.finite(); 4])?;
+        Ok(b.bytes.len())
     };
     if let Some(m) = cut {
-        assert!(s.shape == Shape::Offset && m > start && m < s.clamp);
         // Ordinal zero denotes the signed split at x=0. A refutation on
         // x>=0 alone excludes every possible choice of its negative cubic.
         let signed_len = prove(
@@ -245,8 +291,8 @@ pub fn export(
             start,
             g,
             0,
-        );
-        prove(s, m, &g[(m - start) as usize..], 3);
+        )?;
+        prove(s, m, &g[(m - start) as usize..], 3)?;
         prove(
             Schedule {
                 shape: Shape::Centered,
@@ -256,11 +302,22 @@ pub fn export(
             start,
             &g[..=(m - start) as usize],
             0,
-        );
+        )?;
         bytes.splice(signed_len..signed_len, [6, m as u8, (m >> 8) as u8]);
         bytes.splice(0..0, [6, 0, 0]);
     } else {
-        prove(s, start, g, 0);
+        prove(s, start, g, 0)?;
     }
-    bytes
+    Ok(bytes)
+}
+
+pub fn export(
+    s: Schedule,
+    start: u16,
+    g: &[Goals],
+    n: usize,
+    mono: bool,
+    cut: Option<u16>,
+) -> Vec<u8> {
+    try_export(s, start, g, n, mono, cut).unwrap_or_else(|e| panic!("{e}"))
 }

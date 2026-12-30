@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -30,9 +31,14 @@ def main(argv: list[str] | None = None) -> int:
     g_fn = p_synth.add_mutually_exclusive_group(required=True)
     g_fn.add_argument("--fn", help="Built-in function name (see `fma-exact list`)")
     g_fn.add_argument("--expr", help="Safe math expression in x, e.g. '1/(1+exp(-x))'")
-    p_synth.add_argument("--domain", type=_parse_domain, required=True, help="Closed interval 'lo,hi'")
+    p_synth.add_argument(
+        "--domain",
+        type=_parse_domain,
+        required=True,
+        help="Closed interval 'lo,hi' (use --domain=-2,2 for negative lower bounds)",
+    )
     p_synth.add_argument("--fmt", default="bf16", choices=FORMATS, help="Target float format")
-    p_synth.add_argument("--degree", type=int, default=3, help="Effective polynomial degree")
+    p_synth.add_argument("--degree", type=int, default=3, help="Polynomial degree / inner coeff count")
     p_synth.add_argument("--shape", default="auto", choices=("auto", *SHAPES), help="Schedule shape")
     p_synth.add_argument("--tree", default="horner", choices=TREES, help="Evaluation tree")
     p_synth.add_argument("--mono", action="store_true", help="Enforce global nondecreasing monotonicity")
@@ -68,8 +74,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "verify-cert":
-        rows = [verify_cert(p) for p in args.files]
-        print(json.dumps({"ok": True, "certificates": rows}, indent=2))
+        rows = []
+        for p in args.files:
+            row = dict(verify_cert(p))
+            row.pop("error_bounds_exact", None)
+            rows.append(row)
+        print(json.dumps({"ok": True, "certificates": rows}, indent=2, allow_nan=False))
         return 0
 
     fn_target = args.fn if args.fn is not None else compile_math_expr(args.expr)
@@ -90,10 +100,12 @@ def main(argv: list[str] | None = None) -> int:
 
     cert_info = None
     if want_cert and res.cert_bytes is not None:
-        cert_info = res.verify_cert()
+        cert_info = dict(res.verify_cert())
+        cert_info.pop("error_bounds_exact", None)
         if args.cert_out is not None:
             res.save_cert(args.cert_out)
 
+    exit_code = 1 if res.status == "INFEASIBLE" else 0
     if args.json:
         payload: dict[str, object] = {
             "status": res.status,
@@ -101,23 +113,24 @@ def main(argv: list[str] | None = None) -> int:
             "shape": res.shape,
             "tree": res.tree,
             "domain": list(res.domain),
-            "coeffs": res.coeffs,
+            "coeffs": list(res.coeffs),
             "hex_coeffs": res.hex_coeffs,
             "float_coeffs": res.float_coeffs,
-            "max_error": res.max_error,
+            "max_error": res.max_error if math.isfinite(res.max_error) else None,
+            "error_bounds": list(res.error_bounds) if res.error_bounds is not None else None,
             "monotone": res.monotone,
             "nodes": res.nodes,
             "elapsed_s": res.elapsed_s,
         }
         if cert_info is not None:
             payload["certificate"] = cert_info
-        if args.ptx:
+        if args.ptx and res.coeffs:
             payload["ptx"] = res.to_ptx(args.ptx)
-        if args.triton:
+        if args.triton and res.coeffs:
             payload["triton"] = res.to_triton()
-        if args.c:
+        if args.c and res.coeffs:
             payload["c"] = res.to_c()
-        print(json.dumps(payload, indent=2))
+        print(json.dumps(payload, indent=2, allow_nan=False))
     else:
         print(res.summary())
         if cert_info is not None:
@@ -126,13 +139,13 @@ def main(argv: list[str] | None = None) -> int:
                 f"({cert_info['forward']} forward, {cert_info['conflicts']} conflicts) "
                 f"in {cert_info['seconds']}s"
             )
-        if args.ptx:
+        if args.ptx and res.coeffs:
             print("\n" + res.to_ptx(args.ptx))
-        if args.triton:
+        if args.triton and res.coeffs:
             print("\n" + res.to_triton())
-        if args.c:
+        if args.c and res.coeffs:
             print("\n" + res.to_c())
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":

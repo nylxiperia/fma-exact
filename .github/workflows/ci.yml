@@ -7,37 +7,57 @@ on:
 
 jobs:
   rust:
-    name: Rust core (clippy + release tests)
+    name: Rust core (clippy + release tests + cargo package)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy -p fma-exact --all-targets -- -D warnings
       - run: cargo test --release
-      - run: cargo package --list -p fma-exact
+      - run: cargo package --locked -p fma-exact
 
   python:
-    name: Python wheel & CLI (${{ matrix.os }})
+    name: Python wheel & CLI (${{ matrix.os }}, py${{ matrix.python-version }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.9"
+            with-flint: false
+          - os: ubuntu-latest
+            python-version: "3.12"
+            with-flint: true
+          - os: windows-latest
+            python-version: "3.12"
+            with-flint: false
+          - os: macos-15
+            python-version: "3.12"
+            with-flint: false
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Install maturin and pytest
+          python-version: ${{ matrix.python-version }}
+      - name: Install build and test tools
         run: python -m pip install --upgrade pip maturin pytest
-      - name: Build extension in release mode
-        run: maturin develop --release
-      - name: Run zero-dependency pytest suite
-        run: pytest -v
+      - name: Build release wheel
+        run: maturin build --release --out dist
+      - name: Install built wheel (outside source tree)
+        shell: bash
+        run: |
+          python -m pip install --force-reinstall dist/*.whl
+          if [ "${{ matrix.with-flint }}" = "true" ]; then
+            python -m pip install "python-flint>=0.8"
+          fi
+      - name: Run pytest suite against installed wheel
+        run: python -m pytest -v
       - name: Smoke-test CLI
         run: |
           fma-exact list
           fma-exact synth --fn exp2 --domain 0,0.99609375 --fmt bf16 --degree 2 --certify --ptx sm_120
+          fma-exact synth --expr "1/(1+exp(-x))" --domain=-1,1 --fmt e4m3 --degree 2 --mono

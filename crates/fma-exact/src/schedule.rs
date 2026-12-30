@@ -95,10 +95,11 @@ impl Schedule {
             c[i] = a ^ ((a ^ b) & mask)
         }
         if self.shape == Shape::Offset {
-            let scale = x ^ ((x ^ (self.f.one() | (x & self.f.sign))) & mask);
+            let xs = key | (x & self.f.sign);
+            let scale = xs ^ ((xs ^ (self.f.one() | (x & self.f.sign))) & mask);
             self.f.fma_rn(
                 scale,
-                self.polynomial(self.input(x), &c[..left.len()]),
+                self.polynomial(key, &c[..left.len()]),
                 self.f.half(),
             )
         } else {

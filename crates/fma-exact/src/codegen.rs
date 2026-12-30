@@ -186,8 +186,9 @@ pub fn triton() -> String {
 
 @triton.jit
 def {}(src, dst, n_words, BLOCK: tl.constexpr):
-    i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
-    x = tl.load(src + i, mask=i < n_words, other=0)
+    i = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK).to(tl.int64)
+    n = tl.full((), n_words, dtype=tl.int64)
+    x = tl.load(src + i, mask=i < n, other=0)
     y = tl.inline_asm_elementwise(
         asm="""
         {{
@@ -195,7 +196,7 @@ def {}(src, dst, n_words, BLOCK: tl.constexpr):
         """,
         constraints="=r,r", args=[x], dtype=tl.int32, is_pure=True, pack=1,
     )
-    tl.store(dst + i, y, mask=i < n_words)"#,
+    tl.store(dst + i, y, mask=i < n)"#,
             k.0
         )
         .unwrap();
@@ -218,6 +219,26 @@ pub struct KernelSpec<'a> {
     pub clamp: Option<u16>,
 }
 
+const RESERVED_IDENTIFIERS: &[&str] = &[
+    // Python keywords
+    "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class",
+    "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if",
+    "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try",
+    "while", "with", "yield", // C / CUDA keywords
+    "auto", "case", "char", "const", "default", "do", "double", "enum", "extern", "float", "goto",
+    "inline", "int", "long", "register", "restrict", "short", "signed", "sizeof", "static",
+    "struct", "switch", "typedef", "union", "unsigned", "void", "volatile",
+    // PTX directives/keywords
+    "entry", "func", "reg", "param", "visible", "target", "version",
+];
+
+fn validate_encoding_width(f: Format, bits: u16, label: &str) -> Result<(), String> {
+    if (bits as u32) >= (f.sign as u32) * 2 {
+        return Err(format!("{label} encoding 0x{bits:x} exceeds format bit width"));
+    }
+    Ok(())
+}
+
 fn validate_spec(spec: &KernelSpec<'_>) -> Result<(), String> {
     if spec.name.is_empty()
         || !spec
@@ -229,8 +250,9 @@ fn validate_spec(spec: &KernelSpec<'_>) -> Result<(), String> {
             .name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_')
+        || RESERVED_IDENTIFIERS.contains(&spec.name)
     {
-        return Err(format!("invalid kernel identifier: {:?}", spec.name));
+        return Err(format!("invalid or reserved kernel identifier: {:?}", spec.name));
     }
     let n = spec.coeffs.len();
     match spec.tree {
@@ -243,34 +265,54 @@ fn validate_spec(spec: &KernelSpec<'_>) -> Result<(), String> {
             ));
         }
     }
-    if spec.coeffs.iter().any(|&c| spec.f.mag(c) >= spec.f.limit) {
-        return Err("coefficient encoding must be finite".into());
+    for &c in spec.coeffs {
+        validate_encoding_width(spec.f, c, "coefficient")?;
+        if spec.f.mag(c) >= spec.f.limit {
+            return Err("coefficient encoding must be finite".into());
+        }
+    }
+    if let Some(cap) = spec.clamp {
+        validate_encoding_width(spec.f, cap, "clamp")?;
+        if cap >= spec.f.limit || cap >= spec.f.sign {
+            return Err("clamp must be a nonnegative finite encoding".into());
+        }
     }
     match (spec.right_coeffs, spec.split) {
         (Some(right), Some(split)) => {
+            if spec.shape == Shape::Exp2 {
+                return Err("lop3 split is not supported for exp2_unit".into());
+            }
             if right.len() != n {
                 return Err("right_coeffs length must match coeffs length".into());
             }
-            if right.iter().any(|&c| spec.f.mag(c) >= spec.f.limit) {
-                return Err("right coefficient encoding must be finite".into());
+            for &c in right {
+                validate_encoding_width(spec.f, c, "right coefficient")?;
+                if spec.f.mag(c) >= spec.f.limit {
+                    return Err("right coefficient encoding must be finite".into());
+                }
             }
+            validate_encoding_width(spec.f, split, "split")?;
             if spec.f.mag(split) >= spec.f.limit {
                 return Err("split encoding must be finite".into());
             }
             if spec.shape == Shape::General && split != 0 {
-                return Err("general_horner lop3 split currently supports split=0 (signed split)".into());
+                return Err(
+                    "general_horner lop3 split currently supports split=0 (signed split)".into(),
+                );
             }
-            if spec.shape != Shape::General && (split >= spec.f.sign || split == 0) {
-                return Err("magnitude split must be a positive nonzero encoding".into());
+            if spec.shape != Shape::General {
+                if split >= spec.f.sign || split == 0 {
+                    return Err("magnitude split must be a positive nonzero encoding".into());
+                }
+                if let Some(cap) = spec.clamp
+                    && split > cap
+                {
+                    return Err("magnitude split must not exceed clamp".into());
+                }
             }
         }
         (None, None) => {}
         _ => return Err("right_coeffs and split must either both be set or both be None".into()),
-    }
-    if let Some(cap) = spec.clamp
-        && (cap >= spec.f.limit || cap >= spec.f.sign)
-    {
-        return Err("clamp must be a nonnegative finite encoding".into());
     }
     Ok(())
 }
@@ -403,9 +445,10 @@ fn emit_packed_body(spec: &KernelSpec<'_>) -> Result<String, String> {
             .unwrap();
         }
         Shape::Tanh => {
+            let nonfin_add = pack(0x8000 - spec.f.limit);
             writeln!(
                 s,
-                "    mov.b32 t, 0;\n    {op} y, u, y, t;\n    and.b32 y, y, 0x7fff7fff;\n    mov.b32 {{a,b}}, y;\n    min.u16 a, a, 0x{one_u16:04x};\n    min.u16 b, b, 0x{one_u16:04x};\n    mov.b32 y, {{a,b}};\n    and.b32 t, x, 0x80008000;\n    or.b32 y, y, t;"
+                "    mov.b32 t, 0;\n    {op} y, u, y, t;\n    and.b32 tmp, y, 0x7fff7fff;\n    add.u32 t, tmp, {nonfin_add};\n    and.b32 t, t, 0x80008000;\n    shr.u32 t, t, 15;\n    mul.lo.u32 t, t, 65535;\n    mov.b32 {{a,b}}, tmp;\n    min.u16 a, a, 0x{one_u16:04x};\n    min.u16 b, b, 0x{one_u16:04x};\n    mov.b32 y, {{a,b}};\n    lop3.b32 y, t, tmp, y, 0xca;\n    and.b32 t, x, 0x80008000;\n    or.b32 y, y, t;"
             )
             .unwrap();
         }
@@ -501,8 +544,9 @@ import triton.language as tl
 
 @triton.jit
 def {}(src, dst, n_words, BLOCK: tl.constexpr):
-    i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
-    x = tl.load(src + i, mask=i < n_words, other=0)
+    i = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK).to(tl.int64)
+    n = tl.full((), n_words, dtype=tl.int64)
+    x = tl.load(src + i, mask=i < n, other=0)
     y = tl.inline_asm_elementwise(
         asm="""
         {{
@@ -510,7 +554,7 @@ def {}(src, dst, n_words, BLOCK: tl.constexpr):
         """,
         constraints="=r,r", args=[x], dtype=tl.int32, is_pure=True, pack=1,
     )
-    tl.store(dst + i, y, mask=i < n_words)
+    tl.store(dst + i, y, mask=i < n)
 "#,
         spec.name
     ))
@@ -572,7 +616,7 @@ pub fn emit_c_snippet(spec: &KernelSpec<'_>) -> Result<String, String> {
     if let Some(cap) = spec.clamp {
         writeln!(
             s,
-            "static const {bits_ty} {}_clamp = 0x{cap:04x};",
+            "static const {bits_ty} {}_clamp = 0x{cap:0width$x};",
             spec.name
         )
         .unwrap();

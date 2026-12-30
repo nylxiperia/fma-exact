@@ -81,6 +81,76 @@ impl Problem {
             self.s
         }
     }
+    pub fn validate(&self) -> Result<(), String> {
+        let f = self.s.f;
+        if self.targets.is_empty() {
+            return Err("domain must contain at least one encoding".into());
+        }
+        let both = self.both();
+        for (i, &[pos, neg]) in self.targets.iter().enumerate() {
+            if !pos.is_finite() || (both && !neg.is_finite()) {
+                return Err(format!("non-finite target at row {i}"));
+            }
+        }
+        if let Some(lo) = self.ord_start {
+            if self.s.shape != Shape::General {
+                return Err("ord_start is only supported with Shape::General".into());
+            }
+            if self.split.is_some() {
+                return Err("split search is not supported with ord_start".into());
+            }
+            let len_m1 = i32::try_from(self.targets.len() - 1)
+                .map_err(|_| "domain length exceeds i32".to_string())?;
+            let hi = lo
+                .checked_add(len_m1)
+                .ok_or_else(|| "ordinal range overflow".to_string())?;
+            let Span(min_o, max_o) = f.finite();
+            if lo < min_o || hi > max_o {
+                return Err("ordinal range exceeds finite encodings".into());
+            }
+            if self.s.tree == crate::schedule::Tree::Estrin {
+                for o in lo..=hi {
+                    let u = f.from_ord(o);
+                    if f.mul_rn(u, u) >= f.limit {
+                        return Err("estrin tree requires x^2 to remain finite over the domain".into());
+                    }
+                }
+            }
+        } else {
+            if self.start >= f.limit || self.s.clamp >= f.limit || self.start > self.s.clamp {
+                return Err("invalid nonnegative encoding range [start, clamp]".into());
+            }
+            let expected = (self.s.clamp - self.start) as usize + 1;
+            if self.targets.len() != expected {
+                return Err("targets length must match clamp - start + 1".into());
+            }
+            if self.s.tree == crate::schedule::Tree::Estrin
+                && f.mul_rn(self.s.clamp, self.s.clamp) >= f.limit
+            {
+                return Err("estrin tree requires x^2 to remain finite over the domain".into());
+            }
+        }
+        if self.mono && !matches!(self.s.shape, Shape::Centered | Shape::Offset | Shape::General) {
+            return Err(
+                "monotone constraint is supported for Centered, Offset, and General shapes".into(),
+            );
+        }
+        if let Some(j) = self.split {
+            if j == 0 || j >= self.targets.len() {
+                return Err("split index must satisfy 0 < split < targets.len()".into());
+            }
+            if !self.mono || !matches!(self.s.shape, Shape::Centered | Shape::Offset) {
+                return Err("split search requires monotone Centered or Offset shape".into());
+            }
+            if self.s.tree != crate::schedule::Tree::Horner {
+                return Err("split search requires Horner tree".into());
+            }
+            if self.fixed_first {
+                return Err("fixed_first is not supported with two-piece split search".into());
+            }
+        }
+        Ok(())
+    }
     fn both(&self) -> bool {
         !matches!(self.s.shape, Shape::General | Shape::Exp2)
     }
@@ -91,13 +161,17 @@ impl Problem {
             None => self.start + i as u16,
         }
     }
-    fn score_at(&self, c: &[u16], i: usize) -> f64 {
-        let c = if let Some(j) = self.split {
+    #[inline]
+    fn coeffs_for<'a>(&self, c: &'a [u16], i: usize) -> &'a [u16] {
+        if let Some(j) = self.split {
             let k = c.len() / 2;
             if i < j { &c[..k] } else { &c[k..] }
         } else {
             c
-        };
+        }
+    }
+    fn score_at(&self, c: &[u16], i: usize) -> f64 {
+        let c = self.coeffs_for(c, i);
         let u = self.input_at(i);
         let f = self.s.f;
         let y = self.s.polynomial(u, c);
@@ -205,17 +279,23 @@ impl Problem {
         let mut prev = [f64::INFINITY, f64::NEG_INFINITY];
         for i in (0..self.targets.len()).rev() {
             let u = self.input_at(i);
-            let y = self.s.polynomial(u, c);
+            let piece = self.coeffs_for(c, i);
+            let sched = self.at(i);
+            let y = sched.polynomial(u, piece);
             let v = [
-                f.value(self.s.finish(u, y)),
+                f.value(sched.finish(u, y)),
                 if self.both() {
-                    f.value(self.s.finish(u | f.sign, y))
+                    f.value(sched.finish(u | f.sign, y))
                 } else {
                     f64::NEG_INFINITY
                 },
             ];
-            if v[0] > prev[0] || (self.both() && v[1] < prev[1]) {
-                return Err(if self.ord_start.is_some() {
+            if !v[0].is_finite()
+                || (self.both() && !v[1].is_finite())
+                || v[0] > prev[0]
+                || (self.both() && v[1] < prev[1])
+            {
+                return Err(if self.ord_start.is_some() || self.split.is_some() {
                     MonoFail::Join(u)
                 } else {
                     MonoFail::Adj(u + 1)
@@ -231,6 +311,9 @@ impl Problem {
     /// Multi-start coordinate and two-coordinate descent. Every accepted
     /// improvement is checked over the entire domain, adding worst points.
     pub fn seed(&self, seeds: &[Vec<u16>], deadline: Instant) -> Vec<u16> {
+        if let Err(msg) = self.validate() {
+            panic!("invalid Problem: {msg}");
+        }
         let f = self.s.f;
         let mut w = self.witnesses();
         let mut best = vec![];
@@ -304,6 +387,9 @@ impl Problem {
         threads: usize,
         deadline: Instant,
     ) -> (Vec<u16>, bool, u64) {
+        if let Err(msg) = self.validate() {
+            panic!("invalid Problem: {msg}");
+        }
         let (seed_err, index) = self.worst(seed);
         let seed_ok = seed_err.is_finite() && (!self.mono || self.monotone(seed).is_ok());
         let mut best = if seed_ok { seed.to_vec() } else { Vec::new() };
@@ -352,6 +438,9 @@ impl Problem {
         deadline: Instant,
         g: &[Goals],
     ) -> (Outcome, u64) {
+        if let Err(msg) = self.validate() {
+            panic!("invalid Problem: {msg}");
+        }
         let mut nodes = 0;
         let mut w = self.witnesses();
         // Start with the incumbent's failing point. Omitting this

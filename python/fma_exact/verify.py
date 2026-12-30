@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
+import math
 import struct
 import time
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import cache, lru_cache
 from pathlib import Path
-from typing import Callable
 
-from .builtins import BUILTIN_FUNCTIONS, eval_builtin_interval
+from .builtins import (
+    BUILTIN_FUNCTIONS,
+    COMPLEMENT_SYMMETRIC_FUNCTIONS,
+    ODD_SYMMETRIC_FUNCTIONS,
+    eval_builtin_interval,
+)
 
 _FORMATS = {
     "bf16": (7, 127, 32640),
@@ -19,10 +25,36 @@ _FORMATS = {
     "e4m3": (3, 7, 127),
     "e5m2": (2, 15, 124),
 }
+CERT_SUPPORTED_SHAPES: frozenset[str] = frozenset(
+    {"general_horner", "exp2_unit", "centered_odd", "free_offset", "tanh_capped"}
+)
+_MAX_DECOMPRESSED_BYTES = 256 * 1024 * 1024  # 256 MiB decompression cap
+
+
+def frac_to_float_down(q: Fraction) -> float:
+    """Round an exact Fraction downward toward -inf into a binary64 float."""
+    f = float(q)
+    if not math.isfinite(f):
+        return f
+    if Fraction.from_float(f) > q:
+        return math.nextafter(f, -math.inf)
+    return f
+
+
+def frac_to_float_up(q: Fraction) -> float:
+    """Round an exact Fraction upward toward +inf into a binary64 float."""
+    f = float(q)
+    if not math.isfinite(f):
+        return f
+    if Fraction.from_float(f) < q:
+        return math.nextafter(f, math.inf)
+    return f
 
 
 @cache
 def _exact_value(fraction: int, bias: int, sign: int, limit: int, a: int) -> Fraction:
+    if a < 0 or a >= 2 * sign:
+        raise ValueError(f"encoding 0x{a:x} exceeds format bit width")
     m = a & (sign - 1)
     if m >= limit:
         raise ValueError(f"non-finite encoding 0x{a:x}")
@@ -99,11 +131,11 @@ class ExactFormat:
         shape: str,
         tree: str,
         clamp: int,
-        coeffs: list[int],
+        coeffs: tuple[int, ...] | list[int],
         x: int,
         *,
         split: int | None = None,
-        right_coeffs: list[int] | None = None,
+        right_coeffs: tuple[int, ...] | list[int] | None = None,
     ) -> int:
         sign = x & self.sign
         u = x if shape in ("general_horner", "exp2_unit") else min(self.mag(x), clamp)
@@ -188,17 +220,24 @@ def verify_cert(
     data = raw_input
     if not data.startswith(b"FMA1 "):
         decoder = zlib.decompressobj()
-        data = decoder.decompress(data)
-        _check(decoder.eof and not decoder.unused_data, "corrupt zlib stream")
+        data = decoder.decompress(data, _MAX_DECOMPRESSED_BYTES)
+        _check(decoder.eof and not decoder.unused_data and not decoder.unconsumed_tail, "corrupt or oversized zlib stream")
 
+    _check(b"\n" in data, "missing FMA1 header newline")
     header, tree = data.split(b"\n", 1)
     parts = header.decode("ascii").split()
     _check(len(parts) == 11, "malformed FMA1 header")
     magic, fmt, shape, order, a_s, count_s, coeffs_s, mono_s, name, worst_s, split_s = parts
     a, count, mono, worst, split = map(int, (a_s, count_s, mono_s, worst_s, split_s))
-    _check(magic == "FMA1" and fmt in _FORMATS and order in ("horner", "estrin") and mono in (0, 1))
+    _check(magic == "FMA1", "invalid FMA1 magic")
+    _check(fmt in _FORMATS, f"unsupported format {fmt!r}")
+    _check(shape in CERT_SUPPORTED_SHAPES, f"unsupported FMA1 shape {shape!r}")
+    _check(order in ("horner", "estrin"), f"unsupported tree {order!r}")
+    _check(mono in (0, 1), "invalid mono flag")
+    _check(count > 0, "empty certificate domain")
 
     p, bias, limit = _FORMATS[fmt]
+    ef = EXACT_FORMATS[fmt]
     sign = 128 if limit < 128 else 32768
     shift = bias + p - 1
     one = 1 << shift
@@ -214,19 +253,37 @@ def verify_cert(
         _check(0 <= x < 2 * sign and u < limit, "non-finite encoding in certificate")
         return -pos[u] if x >= sign else pos[u]
 
-    c = [decode(int(v)) for v in coeffs_s.split(",")]
+    raw_coeffs = tuple(int(v) for v in coeffs_s.split(","))
+    c = [decode(v) for v in raw_coeffs]
     n = len(c)
     b = a + count - 1
     two = shape == "free_offset"
     centered = shape in ("centered_odd", "free_offset")
     tanh = shape == "tanh_capped"
     exp2 = shape == "exp2_unit"
+
     _check(0 <= a <= b < limit, "invalid domain bounds")
-    _check((0 < split <= b) if two else (split == 0), "invalid split")
+    _check((a < split <= b) if two else (split == 0), "invalid split")
     _check(not mono or centered, "monotone FMA1 certs require centered_odd or free_offset")
-    _check((two and n == 6) or (not two and 2 <= n <= 4), "unsupported coefficient count")
+    if two:
+        _check(n == 6 and order == "horner" and mono == 1, "free_offset requires 6 Horner coeffs with mono=1")
+    else:
+        _check(2 <= n <= 4, f"unsupported coefficient count {n}")
+        if order == "estrin":
+            _check(n in (3, 4), f"Estrin certificate requires 3 or 4 coefficients (got {n})")
+            _check(ef.mul(b, b) < limit, "Estrin domain x^2 overflows format")
+
+    # Validate defining worst witness encoding BEFORE calling output(worst).
+    w_mag = worst & (sign - 1)
+    _check(0 <= worst < 2 * sign and a <= w_mag <= b, "worst encoding outside certificate domain")
+    _check(centered or tanh or worst < sign, "signed worst encoding invalid for nonnegative shape")
+
     if interval_fn is None:
         _check(name in BUILTIN_FUNCTIONS, f"unknown target function {name!r}; pass interval_fn")
+
+    # Opposite-sign symmetry ties are ONLY mathematically sound for proven built-in identities.
+    allow_complement_tie = interval_fn is None and centered and name in COMPLEMENT_SYMMETRIC_FUNCTIONS
+    allow_odd_tie = interval_fn is None and tanh and name in ODD_SYMMETRIC_FUNCTIONS
 
     checking_winner = True
 
@@ -244,7 +301,13 @@ def verify_cert(
             rounded = cap
         return -rounded if v < 0 else rounded
 
-    def evaluate(u: int, cs: list[int], offset: bool = False, negative: bool = False, signed: bool = False) -> int:
+    def evaluate(
+        u: int,
+        cs: list[int],
+        offset: bool = False,
+        negative: bool = False,
+        signed: bool = False,
+    ) -> int:
         x = pos[u]
         if order == "horner":
             h = cs[-1]
@@ -263,11 +326,13 @@ def verify_cert(
     @cache
     def target_iv(x: int) -> tuple[Fraction, Fraction]:
         u = x & (sign - 1)
-        _check(a <= u <= b and (centered or tanh or x < sign), "input out of certificate domain")
+        _check(0 <= x < 2 * sign and a <= u <= b and (centered or tanh or x < sign), "input out of certificate domain")
         xf = Fraction(decode(x), one)
         if interval_fn is not None:
-            lo, hi = interval_fn(xf)
-            _check(lo <= hi, "inverted target interval")
+            res = interval_fn(xf)
+            _check(isinstance(res, tuple) and len(res) == 2, "interval_fn must return (Fraction, Fraction)")
+            lo, hi = res
+            _check(isinstance(lo, Fraction) and isinstance(hi, Fraction) and lo <= hi, "invalid target interval")
             return lo, hi
         return eval_builtin_interval(name, xf, use_flint=use_flint)
 
@@ -282,7 +347,6 @@ def verify_cert(
     best = output(worst)
     best_f = Fraction(best, one)
     w_lo, w_hi = target_iv(worst)
-    # Certified lower bound on the true worst error (err_lo) and upper bound (err_hi).
     if best_f >= w_hi:
         err_lo = best_f - w_hi
         err_hi = best_f - w_lo
@@ -293,24 +357,36 @@ def verify_cert(
         err_lo = Fraction(0)
         err_hi = max(best_f - w_lo, w_hi - best_f)
 
-    def tie(x: int, y: int) -> bool:
-        return (x == worst and y == best) or (
-            x == (worst ^ sign)
-            and ((centered and y + best == one) or (tanh and y == -best))
-        )
+    def symmetric_tie(x: int, y: int) -> bool:
+        if x == worst and y == best:
+            return True
+        if x == (worst ^ sign):
+            if allow_complement_tie and y + best == one:
+                return True
+            if allow_odd_tie and y == -best:
+                return True
+        return False
 
     previous = -cap
     domain_xs = (
         list(range(sign + b, sign + a - 1, -1)) if (centered or tanh) else []
     ) + list(range(a, b + 1))
+
+    # Establish whether `worst` is mathematically proven to attain the maximum error
+    # across all non-tied points (required for sound witness-tie elimination).
+    strict_witness = True
     for x in domain_xs:
         y = output(x)
         _check(not mono or y >= previous, "winner violates monotonicity")
         previous = y
+        if symmetric_tie(x, y):
+            continue
         yf = Fraction(y, one)
         t_lo, t_hi = target_iv(x)
         max_dist = max(abs(yf - t_lo), abs(yf - t_hi))
-        _check(max_dist <= err_hi or tie(x, y), "winner exceeds claimed worst error")
+        _check(max_dist <= err_hi, "winner exceeds claimed worst error")
+        if max_dist > err_lo:
+            strict_witness = False
 
     checking_winner = False
 
@@ -318,9 +394,10 @@ def verify_cert(
     def excluded(x: int, y: int, lower: bool) -> bool:
         yf = Fraction(y, one)
         t_lo, t_hi = target_iv(x)
-        # Rigorous: true gap >= gap_lo; must be >= err_hi (cannot strictly beat winner).
         gap_lo = (yf - t_hi) if lower else (t_lo - yf)
-        return gap_lo >= err_hi or (gap_lo > 0 and tie(x, y))
+        if gap_lo >= err_hi:
+            return True
+        return strict_witness and gap_lo > 0 and symmetric_tie(x, y)
 
     low, high = [-limit] * n, [limit - 1] * n
     left, right = [-cap] * n, [cap] * n
@@ -347,58 +424,80 @@ def verify_cert(
         ords[index] = v
         corner_values[index] = v if index == n else values[v]
 
+    # Iterative preorder DFS avoids Python recursion-depth exhaustion on deep trees.
     forward = 0
     conflicts = 0
-
-    def visit(i: int) -> int:
-        nonlocal forward, conflicts
-        tag, x = struct.unpack_from("<BH", tree, i)
+    pos_idx = 0
+    tree_len = len(tree)
+    # Stack frames: (phase, tag, old_l, old_h, mid)
+    # phase 0: descend left child, then switch to right child; phase 1: restore after right child
+    stack: list[tuple[int, int, int, int, int]] = []
+    while True:
+        _check(pos_idx + 3 <= tree_len, "truncated certificate tree")
+        tag, x = struct.unpack_from("<BH", tree, pos_idx)
         if tag == 128:
-            l_val, h_val = corner(x, False), corner(x, True)
+            a_val, b_val = corner(x, False), corner(x, True)
             if tanh:
-                l_val = (
-                    0
-                    if l_val <= 0 <= h_val
-                    else min(abs(l_val), abs(h_val), one)
-                )
-                h_val = min(one, max(abs(l_val), abs(h_val)))
+                l_val = 0 if a_val <= 0 <= b_val else min(abs(a_val), abs(b_val), one)
+                h_val = min(one, max(abs(a_val), abs(b_val)))
+            else:
+                l_val, h_val = a_val, b_val
             _check(excluded(x, l_val, True) or excluded(x, h_val, False), "forward leaf not excluded")
             forward += 1
-            return i + 3
-        if tag == 129:
-            (y,) = struct.unpack_from("<H", tree, i + 3)
+            pos_idx += 3
+        elif tag == 129:
+            _check(pos_idx + 5 <= tree_len, "truncated monotone conflict leaf")
+            (y,) = struct.unpack_from("<H", tree, pos_idx + 3)
             _check(
                 mono and decode(x) < decode(y) and corner(x, False) > corner(y, True),
                 "monotone conflict leaf invalid",
             )
             conflicts += 1
-            return i + 5
-        _check(tag < len(low), f"unknown split tag {tag}")
-        mid = x if x < 32768 else x - 65536
-        l_ord, h_ord = low[tag], high[tag]
-        _check(l_ord <= mid < h_ord, "invalid split midpoint")
-        assign(tag, high, right, mid)
-        end = visit(i + 3)
-        assign(tag, high, right, h_ord)
-        assign(tag, low, left, mid + 1)
-        end = visit(end)
-        assign(tag, low, left, l_ord)
-        return end
+            pos_idx += 5
+        else:
+            _check(tag < len(low), f"unknown split tag {tag}")
+            mid = x if x < 32768 else x - 65536
+            l_ord, h_ord = low[tag], high[tag]
+            _check(l_ord <= mid < h_ord, "invalid split midpoint")
+            assign(tag, high, right, mid)
+            stack.append((0, tag, l_ord, h_ord, mid))
+            pos_idx += 3
+            continue
 
-    _check(visit(0) == len(tree), "trailing bytes in certificate tree")
+        # Finished a subtree; unwind stack until we enter a pending right child or finish.
+        while stack:
+            phase, tag, l_ord, h_ord, mid = stack.pop()
+            if phase == 0:
+                assign(tag, high, right, h_ord)
+                assign(tag, low, left, mid + 1)
+                stack.append((1, tag, l_ord, h_ord, mid))
+                break
+            assign(tag, low, left, l_ord)
+        else:
+            break
+
+    _check(pos_idx == tree_len, "trailing bytes in certificate tree")
     return {
         "ok": True,
         "file": label,
         "format": fmt,
         "shape": shape,
         "tree": order,
-        "function": name,
+        "function": name if interval_fn is None else "<custom_interval>",
+        "header_name": name,
+        "oracle_mode": "builtin" if interval_fn is None else "custom_interval",
+        "start": a,
+        "count": count,
+        "coeffs": raw_coeffs,
+        "split": split,
+        "worst": worst,
         "monotone": bool(mono),
         "bytes": len(raw_input),
         "leaves": forward + conflicts,
         "forward": forward,
         "conflicts": conflicts,
-        "error": float(err_hi),
-        "error_bounds": (float(err_lo), float(err_hi)),
+        "error": frac_to_float_up(err_hi),
+        "error_bounds": (frac_to_float_down(err_lo), frac_to_float_up(err_hi)),
+        "error_bounds_exact": (err_lo, err_hi),
         "seconds": round(time.perf_counter() - start_t, 4),
     }

@@ -58,8 +58,11 @@ module-name = "fma_exact._core"
 features = ["pyo3/extension-module"]
 include = [
     "LICENSE",
-    "LICENSE-APACHE-2.0.txt",
     "README.md",
+]
+exclude = [
+    "python/fma_exact/bench.py",
+    "python/fma_exact/oracle.py",
 ]
 
 [tool.pytest.ini_options]

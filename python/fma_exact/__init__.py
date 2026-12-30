@@ -5,11 +5,17 @@ from __future__ import annotations
 __version__ = "0.2.0"
 
 try:
+    from . import _core as _core_mod
+except ModuleNotFoundError as _exc:
+    if _exc.name not in ("fma_exact._core", "_core"):
+        raise
+    _IMPORT_ERR = _exc
+    _core_mod = None
+
+if _core_mod is not None:
     from ._core import decode_u16, encode_f64, eval_schedule, fma_rn
     from .api import FORMATS, SHAPES, TREES, SynthesisResult, list_formats, synthesize
-except ImportError as _exc:  # Allow source-only helper imports (e.g. fma_exact.oracle) before maturin build
-    _IMPORT_ERR = _exc
-
+else:
     def _missing(*_args, **_kwargs):
         raise ImportError(
             "Native extension `fma_exact._core` is not installed. "
