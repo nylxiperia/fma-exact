@@ -1,0 +1,66 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "fma-exact"
+version = "0.2.0"
+description = "Globally certified discrete synthesis of native low-precision FMA polynomial programs (BF16, FP16, OCP FP8)"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Yifan Zhang" }]
+requires-python = ">=3.9"
+keywords = [
+    "floating-point",
+    "fma",
+    "bf16",
+    "fp16",
+    "fp8",
+    "polynomial-approximation",
+    "ptx",
+    "triton",
+    "formal-verification",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Software Development :: Code Generators",
+]
+dependencies = []
+
+[project.optional-dependencies]
+certified = ["python-flint>=0.8"]
+dev = ["pytest>=8.0", "maturin>=1.7"]
+
+[project.urls]
+Homepage = "https://github.com/nylxiperia/fma-exact"
+Repository = "https://github.com/nylxiperia/fma-exact"
+Issues = "https://github.com/nylxiperia/fma-exact/issues"
+
+[project.scripts]
+fma-exact = "fma_exact.cli:main"
+
+[tool.maturin]
+manifest-path = "crates/fma-exact-py/Cargo.toml"
+python-source = "python"
+module-name = "fma_exact._core"
+features = ["pyo3/extension-module"]
+include = [
+    "LICENSE",
+    "LICENSE-APACHE-2.0.txt",
+    "README.md",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

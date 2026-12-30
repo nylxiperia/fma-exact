@@ -9,6 +9,10 @@ use std::time::Instant;
 pub struct Problem {
     pub s: Schedule,
     pub start: u16,
+    /// Optional signed ordinal start for general asymmetric/negative domains
+    /// (valid with `Shape::General` and `split == None`). When `Some(lo)`, row
+    /// `i` corresponds to `f.from_ord(lo + i as i32)` in ascending numeric order.
+    pub ord_start: Option<i32>,
     pub targets: Vec<[f64; 2]>,
     pub mono: bool,
     pub fixed_first: bool,
@@ -80,6 +84,13 @@ impl Problem {
     fn both(&self) -> bool {
         !matches!(self.s.shape, Shape::General | Shape::Exp2)
     }
+    #[inline]
+    pub fn input_at(&self, i: usize) -> u16 {
+        match self.ord_start {
+            Some(lo) => self.s.f.from_ord(lo + i as i32),
+            None => self.start + i as u16,
+        }
+    }
     fn score_at(&self, c: &[u16], i: usize) -> f64 {
         let c = if let Some(j) = self.split {
             let k = c.len() / 2;
@@ -87,7 +98,7 @@ impl Problem {
         } else {
             c
         };
-        let u = self.start + i as u16;
+        let u = self.input_at(i);
         let f = self.s.f;
         let y = self.s.polynomial(u, c);
         let err = |x, j| {
@@ -117,7 +128,7 @@ impl Problem {
     }
     fn witnesses(&self) -> Vec<usize> {
         let f = self.s.f;
-        let x = |i: usize| f.value(self.start + i as u16);
+        let x = |i: usize| f.value(self.input_at(i));
         let end = self.targets.len() - 1;
         let mut w = vec![];
         for k in [16, 0, 8, 3, 13, 5, 11, 1, 15, 7, 9, 2, 4, 6, 10, 12, 14] {
@@ -157,7 +168,7 @@ impl Problem {
     }
     fn row(&self, i: usize, g: Goals, n: usize) -> Graph {
         let f = self.s.f;
-        let u = self.start + i as u16;
+        let u = self.input_at(i);
         let mut goals = self.s.invert(u, g[0]);
         if self.both() {
             let other = self.s.invert(u | f.sign, g[1]);
@@ -176,7 +187,7 @@ impl Problem {
         let mut bad = None;
         let mut worst = 0;
         for (i, goal) in g.iter().enumerate().rev() {
-            let u = self.start + i as u16;
+            let u = self.input_at(i);
             let y = self.s.polynomial(u, c);
             for (j, r) in goal.iter().enumerate().take(1 + usize::from(self.both())) {
                 let v = f.to_ord(self.s.finish(u | (j as u16 * f.sign), y));
@@ -193,14 +204,22 @@ impl Problem {
         let f = self.s.f;
         let mut prev = [f64::INFINITY, f64::NEG_INFINITY];
         for i in (0..self.targets.len()).rev() {
-            let u = self.start + i as u16;
+            let u = self.input_at(i);
             let y = self.s.polynomial(u, c);
             let v = [
                 f.value(self.s.finish(u, y)),
-                f.value(self.s.finish(u | f.sign, y)),
+                if self.both() {
+                    f.value(self.s.finish(u | f.sign, y))
+                } else {
+                    f64::NEG_INFINITY
+                },
             ];
             if v[0] > prev[0] || (self.both() && v[1] < prev[1]) {
-                return Err(MonoFail::Adj(u + 1));
+                return Err(if self.ord_start.is_some() {
+                    MonoFail::Join(u)
+                } else {
+                    MonoFail::Adj(u + 1)
+                });
             }
             prev = v;
         }
@@ -341,14 +360,15 @@ impl Problem {
             // In each band add the points grazing the lower and upper
             // boundaries. This is only a scheduling heuristic.
             let f = self.s.f;
-            let x0 = f.value(self.start);
-            let scale = 8. / (f.value(self.s.clamp) - x0);
+            let x0 = f.value(self.input_at(0));
+            let x1 = f.value(self.input_at(g.len() - 1));
+            let scale = if x1 > x0 { 8. / (x1 - x0) } else { 0. };
             let mut bands = [(f64::INFINITY, 0usize); 16];
             for (i, goal) in g.iter().enumerate() {
                 if goal[0].empty() {
                     return (Outcome::Unsat, 0);
                 }
-                let u = self.start + i as u16;
+                let u = self.input_at(i);
                 let b = 2 * (((f.value(u) - x0) * scale) as usize).min(7);
                 let y = f.value(self.s.eval(u, center));
                 let margins = [
@@ -400,6 +420,7 @@ impl Problem {
                 ..self.at(0)
             },
             start: self.start,
+            ord_start: None,
             targets: self.targets[..j].to_vec(),
             mono: true,
             fixed_first: false,
@@ -408,6 +429,7 @@ impl Problem {
         let right = Problem {
             s: self.s,
             start: u + 1,
+            ord_start: None,
             targets: self.targets[j..].to_vec(),
             mono: true,
             fixed_first: false,

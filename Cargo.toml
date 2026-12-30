@@ -1,3 +1,4 @@
 [workspace]
-members = ["crates/fma-exact"]
+members = ["crates/fma-exact", "crates/fma-exact-py"]
+default-members = ["crates/fma-exact"]
 resolver = "3"

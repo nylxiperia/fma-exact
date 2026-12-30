@@ -16,6 +16,7 @@ fn brute_force_global_fp8() {
         let p = Problem {
             s,
             start: 0,
+            ord_start: None,
             targets: (0..f.one()).map(|x| [f.value(x).exp2(), 0.]).collect(),
             mono: false,
             fixed_first: false,
@@ -67,6 +68,7 @@ fn exhaustive_small_boxes() {
                 let p = Problem {
                     s,
                     start,
+                    ord_start: None,
                     targets: (start..=s.clamp).map(|u| [f.value(u).cos(), 0.]).collect(),
                     mono: false,
                     fixed_first: false,
@@ -160,6 +162,7 @@ fn check_junction(shape: Shape) {
     let p = Problem {
         s,
         start,
+        ord_start: None,
         targets: vec![[0.; 2]; n],
         mono: true,
         fixed_first: false,
@@ -203,6 +206,7 @@ fn free_offset_rejects_negative_to_positive_join_drop() {
     let p = Problem {
         s,
         start: 0,
+        ord_start: None,
         targets: vec![[0.5, 0.5]],
         mono: true,
         fixed_first: false,
@@ -225,6 +229,7 @@ fn optimize_rejects_infeasible_monotone_seed() {
     let p = Problem {
         s,
         start: 0x3f80,
+        ord_start: None,
         targets: vec![[0.73, 0.27], [0.73, 0.27]],
         mono: true,
         fixed_first: false,
@@ -232,4 +237,120 @@ fn optimize_rejects_infeasible_monotone_seed() {
     };
     let (best, done, _) = p.optimize(&[0xbf00, 0, 0], 0, 1, Instant::now() + Duration::from_secs(5));
     assert!(done && best.is_empty());
+}
+
+#[test]
+fn brute_force_asymmetric_and_negative_general_domains() {
+    // Verify global optimality on signed asymmetric [-1.0, 2.0] and negative-only [-2.0, -0.5].
+    for f in [E4M3, E5M2] {
+        let domains = [
+            (f.to_ord(f.one() | f.sign), f.to_ord(f.one() + (1 << f.frac))),
+            (
+                f.to_ord((f.one() + (1 << f.frac)) | f.sign),
+                f.to_ord(f.half() | f.sign),
+            ),
+        ];
+        for (lo, hi) in domains {
+            let s = Schedule {
+                f,
+                shape: Shape::General,
+                tree: Tree::Horner,
+                clamp: f.limit - 1,
+            };
+            let targets: Vec<[f64; 2]> = (lo..=hi)
+                .map(|o| {
+                    let x = f.value(f.from_ord(o));
+                    [(1.0 + x.exp()).ln(), 0.0] // softplus(x)
+                })
+                .collect();
+            let p = Problem {
+                s,
+                start: 0,
+                ord_start: Some(lo),
+                targets: targets.clone(),
+                mono: false,
+                fixed_first: false,
+                split: None,
+            };
+            let score = |c: &[u16]| {
+                (lo..=hi)
+                    .enumerate()
+                    .map(|(i, o)| (f.value(s.eval(f.from_ord(o), c)) - targets[i][0]).abs())
+                    .fold(0.0, f64::max)
+            };
+            let mut minimum = f64::INFINITY;
+            let Span(fl, fh) = f.finite();
+            for i in fl..=fh {
+                for j in fl..=fh {
+                    minimum = minimum.min(score(&[f.from_ord(i), f.from_ord(j)]));
+                }
+            }
+            let (best, done, _) = p.optimize(
+                &[f.half(), f.half()],
+                65536,
+                2,
+                Instant::now() + Duration::from_secs(10),
+            );
+            assert!(done, "failed to prove global optimality on [{lo}, {hi}]");
+            assert_eq!(score(&best), minimum);
+        }
+    }
+}
+
+#[test]
+fn monotone_signed_general_domain_matches_brute_force() {
+    let f = E4M3;
+    let lo = f.to_ord(f.one() | f.sign);
+    let hi = f.to_ord(f.one());
+    let s = Schedule {
+        f,
+        shape: Shape::General,
+        tree: Tree::Horner,
+        clamp: f.limit - 1,
+    };
+    let targets: Vec<[f64; 2]> = (lo..=hi)
+        .map(|o| {
+            let x = f.value(f.from_ord(o));
+            [1.0 / (1.0 + (-x).exp()), 0.0]
+        })
+        .collect();
+    let p = Problem {
+        s,
+        start: 0,
+        ord_start: Some(lo),
+        targets: targets.clone(),
+        mono: true,
+        fixed_first: false,
+        split: None,
+    };
+    let check = |c: &[u16]| -> Option<f64> {
+        let mut prev = f64::NEG_INFINITY;
+        let mut worst = 0.0f64;
+        for (i, o) in (lo..=hi).enumerate() {
+            let y = f.value(s.eval(f.from_ord(o), c));
+            if !y.is_finite() || y < prev {
+                return None;
+            }
+            prev = y;
+            worst = worst.max((y - targets[i][0]).abs());
+        }
+        Some(worst)
+    };
+    let mut minimum = f64::INFINITY;
+    let Span(fl, fh) = f.finite();
+    for i in fl..=fh {
+        for j in fl..=fh {
+            if let Some(e) = check(&[f.from_ord(i), f.from_ord(j)]) {
+                minimum = minimum.min(e);
+            }
+        }
+    }
+    let (best, done, _) = p.optimize(
+        &[f.half(), f.half()],
+        65536,
+        2,
+        Instant::now() + Duration::from_secs(10),
+    );
+    assert!(done);
+    assert_eq!(check(&best), Some(minimum));
 }

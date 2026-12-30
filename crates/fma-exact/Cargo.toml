@@ -1,9 +1,11 @@
 [package]
 name = "fma-exact"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
-description = "Certified discrete synthesis of native low-precision FMA polynomial programs"
+description = "Globally certified discrete synthesis of native low-precision FMA polynomial programs"
 license = "MIT"
 repository = "https://github.com/nylxiperia/fma-exact"
+keywords = ["floating-point", "fma", "bf16", "fp16", "synthesis"]
+categories = ["mathematics", "science", "algorithms"]
 
 [dependencies]

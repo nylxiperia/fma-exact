@@ -4,6 +4,63 @@ Exact, intermediate-rounding-aware synthesis and certification of discrete low-p
 
 [Preprint PDF](paper/fma-exact.pdf) · [Phase 2 report](results/phase2_report.md) · [Phase 2 JSON](results/phase2_summary.json) · [Proof trees](results/certs/) · [Lean 4 proofs](lean/FmaExact.lean) · [RTX 5070 microbench](results/gpu_microbench.json) · [Phase 1 tables](results/phase1_report.md) · [Proof method](docs/certification.md) · [Upstream attribution](benchmarks/reference/ATTRIBUTION.md) · [MIT License](LICENSE)
 
+## Quickstart (Python library & CLI — `v0.2.0`)
+
+`fma-exact` ships a compiled Rust core (`PyO3` + `abi3` wheel) with **zero mandatory Python runtime dependencies**. Pure-Python 60-digit outward-rounded interval enclosures handle built-in certificate generation and verification out of the box (install `fma-exact[certified]` to use `python-flint`/Arb at 80 digits).
+
+```bash
+pip install fma-exact
+# Optional 80-digit Arb backend:
+pip install "fma-exact[certified]"
+```
+
+### Python API
+
+```python
+import math
+import fma_exact
+
+# 1. Synthesize and certify a globally optimal BF16 exp2 polynomial + emit Blackwell PTX
+res = fma_exact.synthesize("exp2", (0.0, 0.99609375), fmt="bf16", degree=3, certify=True)
+print(res.summary())
+assert res.verify("exp2")["ok"]       # bit-exact Python Fraction replay
+assert res.verify_cert()["ok"]        # independent Level-3 FMA1 refutation check
+ptx = res.to_ptx("sm_120")            # packed fma.rn.bf16x2 PTX (sm_80 / sm_90 / sm_120)
+triton_code = res.to_triton()         # Triton inline_asm_elementwise kernel
+
+# 2. Any custom Python callable over arbitrary asymmetric or negative domains
+res_custom = fma_exact.synthesize(
+    lambda x: math.log1p(math.exp(x)),
+    domain=(-1.5, 2.0),
+    fmt="bf16",
+    degree=3,
+    shape="general_horner",
+)
+print(res_custom.hex_coeffs, res_custom.max_error)
+
+# 3. Globally nondecreasing (monotone) synthesis
+res_mono = fma_exact.synthesize(
+    "sigmoid", (-4.0, 4.0), fmt="bf16", degree=3, shape="centered_odd", monotone=True
+)
+assert res_mono.verify("sigmoid")["decreases"] == 0
+```
+
+### CLI
+
+```bash
+# Built-in function + Level-3 .cert + PTX
+fma-exact synth --fn exp2 --domain 0,0.99609375 --fmt bf16 --degree 2 --certify --ptx sm_120
+
+# Custom safe math expression
+fma-exact synth --expr "1 / (1 + exp(-x))" --domain -2,2 --fmt e4m3 --degree 3 --mono
+
+# Verify any FMA1 .cert file independently
+fma-exact verify-cert results/certs/exp2_bf16_d2_horner.cert
+
+# List supported formats, shapes, trees, and built-in functions
+fma-exact list
+```
+
 ## Key results
 
 - **Suite A (32/32 improvements vs `arXiv:2610.00049` and `Sollya fpminimax`)**: On all 32 native BF16 activation entries (8 forward/backward families, degrees 3–6), `fma-exact` improves over both native baselines (overall median gain **1.429×** over the stronger baseline; all 16 D3–D4 entries `PROVEN_GLOBAL_OPTIMAL`, all 16 D5–D6 entries `PROVEN_OPTIMAL_IN_BOX`). Under native BF16 FMA replay, published `Sollya` coefficients blow up by up to **154.0×** across Suite A (`gelu_fwd` D6, and **43.5×** on `sigmoid_fwd` D6).
@@ -25,9 +82,13 @@ $py = Join-Path $PWD '.venv\Scripts\python.exe'
 ## Verification & reproduction
 
 ```powershell
-# 1. Build and run all 11 Rust release tests (offline, zero external crates)
+# 1. Build and run all 14 Rust release tests (offline, zero external crates)
 cargo build --release --offline
 cargo test --release
+
+# 1b. Build Python extension locally and run pytest suite
+maturin develop --release
+pytest -v
 
 # 2. Independently replay all 400,000 finite + 2,048 special rational FMA tests
 #    and all 167 Phase 1 coefficient tuples (4,194,154 native output encodings)
@@ -68,9 +129,11 @@ Note on regeneration scope: `scripts/run_phase2.py --search` re-runs the winning
 ## Repository map
 
 - [crates/fma-exact/src](crates/fma-exact/src) — zero-dependency Rust core (`float.rs`, `schedule.rs`, `interval.rs`, `linear.rs`, `search.rs`, `cert.rs`, `codegen.rs`, `main.rs`).
-- [crates/fma-exact/tests/certification.rs](crates/fma-exact/tests/certification.rs) — exhaustive FP8/small-box tests, junction checks, and CLI monotonicity regression tests.
+- [crates/fma-exact-py/src](crates/fma-exact-py/src) — thin `PyO3` (`abi3-py39`) Python bindings compiled via `maturin`.
+- [crates/fma-exact/tests/certification.rs](crates/fma-exact/tests/certification.rs) — exhaustive FP8/small-box/asymmetric-domain tests, junction checks, and CLI monotonicity regression tests.
 - [lean/](lean/) — Lean 4.37.1 formalization of abstract monotone interval/certificate/junction soundness.
-- [python/fma_exact](python/fma_exact) — `Fraction` rational oracle, 80-digit Arb ground truth, and benchmark harness.
+- [python/fma_exact](python/fma_exact) — zero-dependency Python API (`api.py`), built-in interval enclosures (`builtins.py`), standalone `FMA1` certificate verifier (`verify.py`), CLI (`cli.py`), plus paper `oracle.py` and `bench.py`.
+- [tests/](tests/) — `pytest` suite covering API, CLI, pure-Python vs Arb interval soundness, `.cert` verification, and live Blackwell dynamic PTX parity.
 - [scripts/](scripts/) — Phase 1/2 runners, independent replay/certificate verifiers, RTX 5070 PTX verifier & microbenchmark, and figure generator.
 - [benchmarks/reference/](benchmarks/reference/) — unmodified upstream `sollya_device_bf16.json` reference and Apache-2.0 attribution.
 - [generated/](generated/) — emitted PTX (`ptx_kernels.ptx`) and Triton (`triton_kernels.py`) kernels.

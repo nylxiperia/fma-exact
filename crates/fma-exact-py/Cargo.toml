@@ -1,0 +1,16 @@
+[package]
+name = "fma-exact-py"
+version = "0.2.0"
+edition = "2024"
+description = "Python bindings for fma-exact"
+license = "MIT"
+repository = "https://github.com/nylxiperia/fma-exact"
+publish = false
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+fma-exact = { path = "../fma-exact" }
+pyo3 = { version = "0.30.1", features = ["abi3-py39"] }

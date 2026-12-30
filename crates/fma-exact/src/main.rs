@@ -152,6 +152,7 @@ fn main() {
     let p = Problem {
         s,
         start,
+        ord_start: None,
         targets,
         mono: num(11) != 0,
         fixed_first: num(12) != 0,

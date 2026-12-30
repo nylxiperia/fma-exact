@@ -163,7 +163,7 @@ pub(crate) fn tighten(f: Format, tree: Tree, n: usize, rows: &[Graph], d: &mut D
     let mut a = Matrix::default();
     let x = |g: &Graph| f.value(g.row.u);
     let lo = rows.iter().map(x).fold(f64::INFINITY, f64::min);
-    let hi = rows.iter().map(x).fold(0., f64::max);
+    let hi = rows.iter().map(x).fold(f64::NEG_INFINITY, f64::max);
     for (i, row) in a.iter_mut().enumerate().take(n) {
         let t =
             lo + (hi - lo) * (1. - (std::f64::consts::PI * i as f64 / (n - 1) as f64).cos()) * 0.5;
