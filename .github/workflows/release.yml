@@ -84,7 +84,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-22.04
             python-version: "3.9"
             artifact: wheels-linux-x86_64
           - os: ubuntu-latest
