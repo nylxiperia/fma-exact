@@ -197,7 +197,7 @@ All *28/28* Suite C entries achieved full-space `PROVEN_GLOBAL_OPTIMAL` certific
 - *Throughput (8 strictly in-domain microbenchmarks, @fig-gpu):* Each kernel uses strictly in-domain format-specific inputs (`[0.0625, 1)` for BF16/FP16 `exp2`, 50/50 split around `2.25` and 50/50 signed inputs in `[-6, 6]` for `sigmoid`, signed `[-2, 2]` for `tanh`, `[0.125, 1)` for `sin`) with exponent-preserving mantissa/sign XOR feedback, alternating 9 rounds of CUDA-event launches against an *FP32 scalar SFU baseline with packed 16-bit I/O*. Register-resident 64×/32× time ratios of 1.67×--2.34× confirm non-eliminated dependent work. In 64× register-resident loops, emitted PTX achieves *4.59×* (`sigmoid D3` free), *3.14×* (`exp2 BF16 D2`, 5.04 Telem/s), *2.21×* (`exp2 FP16 D3`, 3.60 Telem/s), *1.98×* (`exp2 BF16 D3`), *1.45×* (`sigmoid D3 lop3`, and *1.31×* with explicit packed `[-6, 6]` clamping), *1.41×* (`sin D4` Estrin, 5 packed FMAs, depth 3), and *1.22×* (`tanh D4` + cap). Single-pass 4M-element sweeps (16 MiB traffic) measure 0.80×--1.49×, consistent with substantial memory-system limitations; integrated attention or GEMM speedups remain to be measured on target workloads.
 
 #figure(
-  image("figures/fig4_rtx5070_bench.pdf", width: 93%),
+  image("figures/fig4_rtx5070_bench.pdf", width: 86%),
   caption: [Blackwell RTX 5070 (`sm_120`) strictly in-domain PTX microbenchmark against FP32 scalar SFU with packed 16-bit I/O (alternating 9-round CUDA-event medians). (a) Register-resident 64× speedup (1.22×--4.59×, including clamp-inclusive `lop3` sigmoid at 1.31×) vs single-pass 4M streaming. (b) Register-resident throughput in Tera-elements/s.],
 ) <fig-gpu>
 
@@ -214,6 +214,10 @@ FMA-Exact shows that treating low-precision polynomial approximation as a discre
 
 #remark("Artifact Reproducibility")[
   The repository (`fma-exact`, MIT license; upstream `sollya_device_bf16.json` attributed under Apache-2.0) separates verification tiers cleanly: (i) `cargo test --release` (11 offline Rust tests, zero external crates); (ii) `scripts/verify_all.py` (400,000 finite + 2,048 special rational FMA cases and 4,194,154 output replays); (iii) `scripts/verify_cert.py` and `--self-test` (18/18 `.cert` trees + 6 negative corruption checks); (iv) `cd lean && lake build && lake env leanchecker -v FmaExact` (Lean 4.37.1, 5 public theorems); (v) `scripts/run_phase1_suite.py` and `scripts/run_phase2.py --search` (Phase 1 full suite and winning-split / signed-cubic regeneration); and (vi) `scripts/verify_gpu_ptx.py` and `scripts/bench_gpu_ptx.py` (Windows `nvcuda.dll` GPU verification and timing).
+]
+
+#remark("Acknowledgments and AI Assistance Statement", breakable: false)[
+  The author gratefully acknowledges *Gemini 4 Neon* and *GPT 6.3 Astra* for collaborative assistance across SOTA gap analysis, solver and certificate design, Rust/Python/Lean 4 implementation, independent cross-model adversarial auditing, Blackwell PTX microbenchmarking, and manuscript preparation. All mathematical claims, formal certificates, numerical measurements, and release decisions were verified and approved by the author.
 ]
 
 = Appendix: Selected Certified Native Hex Coefficients

@@ -76,3 +76,7 @@ Note on regeneration scope: `scripts/run_phase2.py --search` re-runs the winning
 - [generated/](generated/) — emitted PTX (`ptx_kernels.ptx`) and Triton (`triton_kernels.py`) kernels.
 - [results/](results/) — Phase 1/2 reports, JSON summaries, GPU microbenchmark JSON, and 18 compressed Level-3 `.cert` proof trees.
 - [paper/](paper/) — self-contained Typst preprint (`main.typ`, `paper.typ`, `paper.mplstyle`, `refs.bib`, figures, and compiled `fma-exact.pdf`).
+
+## Acknowledgments & AI Assistance
+
+This project was developed with collaborative assistance from **Gemini 4 Neon** and **GPT 6.3 Astra** across SOTA gap analysis, solver and proof-tree design, Rust/Python/Lean 4 implementation, independent cross-model adversarial auditing, Blackwell PTX microbenchmarking, and manuscript preparation. All mathematical results, certificates, and releases were independently verified and approved by the author.
