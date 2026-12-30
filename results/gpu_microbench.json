@@ -1,0 +1,330 @@
+{
+  "device": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "sm": "sm_120",
+  "cuda_driver": 13050,
+  "baseline_kind": "FP32 scalar SFU with packed 16-bit I/O",
+  "protocol": "Per-format strictly in-domain inputs with exponent-preserving mantissa/sign XOR feedback; 50/50 left/right split and signed inputs for sigmoid; alternating 9 rounds x (20/40) CUDA-event launches; unrounded medians.",
+  "total_seconds": 9.552,
+  "benchmarks": [
+    {
+      "kernel": "exp2_bf16_d2",
+      "baseline": "sfu_exp2_bf16",
+      "workload": "bf16_unit",
+      "feedback_mask": "0x007f007f",
+      "label": "BF16 exp2 D2 (2 FMAs)",
+      "regimes": {
+        "register_32x": {
+          "elements": 4194304,
+          "iters": 32,
+          "poly_ms": 0.03189440071582794,
+          "sfu_ms": 0.0855455994606018,
+          "speedup": 2.682151021516102,
+          "poly_gelem_s": 4208.190935952999,
+          "sfu_gelem_s": 1568.96121888554
+        },
+        "register_64x": {
+          "elements": 4194304,
+          "iters": 64,
+          "poly_ms": 0.05326399803161621,
+          "sfu_ms": 0.16746560335159302,
+          "speedup": 3.144067466587648,
+          "poly_gelem_s": 5039.716617604695,
+          "sfu_gelem_s": 1602.9289037726833
+        },
+        "l2_stream_4m": {
+          "elements": 4194304,
+          "iters": 1,
+          "poly_ms": 0.02480213244756063,
+          "sfu_ms": 0.019818667570749918,
+          "speedup": 0.7990711126413306,
+          "poly_gelem_s": 169.1106201802629,
+          "sfu_gelem_s": 211.63400541569766
+        }
+      },
+      "scaling_64_over_32": {
+        "poly": 1.670010937223328,
+        "sfu": 1.957617976933105
+      }
+    },
+    {
+      "kernel": "exp2_bf16_d3",
+      "baseline": "sfu_exp2_bf16",
+      "workload": "bf16_unit",
+      "feedback_mask": "0x007f007f",
+      "label": "BF16 exp2 D3 (3 FMAs)",
+      "regimes": {
+        "register_32x": {
+          "elements": 4194304,
+          "iters": 32,
+          "poly_ms": 0.04092479944229126,
+          "sfu_ms": 0.10375039577484131,
+          "speedup": 2.5351473235963313,
+          "poly_gelem_s": 3279.61846677496,
+          "sfu_gelem_s": 1293.6599132718372
+        },
+        "register_64x": {
+          "elements": 4194304,
+          "iters": 64,
+          "poly_ms": 0.0927232027053833,
+          "sfu_ms": 0.18369920253753663,
+          "speedup": 1.981156788999389,
+          "poly_gelem_s": 2895.01924187111,
+          "sfu_gelem_s": 1461.2771982238114
+        },
+        "l2_stream_4m": {
+          "elements": 4194304,
+          "iters": 1,
+          "poly_ms": 0.015483733018239338,
+          "sfu_ms": 0.019074134031931558,
+          "speedup": 1.2318821313608832,
+          "poly_gelem_s": 270.88454670842265,
+          "sfu_gelem_s": 219.89485829230387
+        }
+      },
+      "scaling_64_over_32": {
+        "poly": 2.2656971804134027,
+        "sfu": 1.7705879689962811
+      }
+    },
+    {
+      "kernel": "exp2_fp16_d3",
+      "baseline": "sfu_exp2_fp16",
+      "workload": "fp16_unit",
+      "feedback_mask": "0x03ff03ff",
+      "label": "FP16 exp2 D3 (3 FMAs)",
+      "regimes": {
+        "register_32x": {
+          "elements": 4194304,
+          "iters": 32,
+          "poly_ms": 0.041817599534988405,
+          "sfu_ms": 0.08458560109138488,
+          "speedup": 2.0227273213186923,
+          "poly_gelem_s": 3209.599056198844,
+          "sfu_gelem_s": 1586.7680346090276
+        },
+        "register_64x": {
+          "elements": 4194304,
+          "iters": 64,
+          "poly_ms": 0.07451840043067932,
+          "sfu_ms": 0.16457600593566896,
+          "speedup": 2.208528430354133,
+          "poly_gelem_s": 3602.2707740447518,
+          "sfu_gelem_s": 1631.0728558142832
+        },
+        "l2_stream_4m": {
+          "elements": 4194304,
+          "iters": 1,
+          "poly_ms": 0.020141865809758505,
+          "sfu_ms": 0.020001065731048585,
+          "speedup": 0.9930095811361376,
+          "poly_gelem_s": 208.23810661909522,
+          "sfu_gelem_s": 209.7040255954455
+        }
+      },
+      "scaling_64_over_32": {
+        "poly": 1.7819865621012143,
+        "sfu": 1.9456740132148942
+      }
+    },
+    {
+      "kernel": "sigmoid_bf16_d3",
+      "baseline": "sfu_sigmoid_bf16",
+      "workload": "bf16_sigmoid_mixed",
+      "feedback_mask": "0x803f803f",
+      "label": "BF16 sigmoid D3 free (3 FMAs)",
+      "regimes": {
+        "register_32x": {
+          "elements": 4194304,
+          "iters": 32,
+          "poly_ms": 0.0398496001958847,
+          "sfu_ms": 0.16914559602737428,
+          "speedup": 4.244599574297412,
+          "poly_gelem_s": 3368.107266829261,
+          "sfu_gelem_s": 793.5041239754087
+        },
+        "register_64x": {
+          "elements": 4194304,
+          "iters": 64,
+          "poly_ms": 0.07298880219459533,
+          "sfu_ms": 0.33487040996551515,
+          "speedup": 4.587969659684477,
+          "poly_gelem_s": 3677.762176235262,
+          "sfu_gelem_s": 801.6099601862206
+        },
+        "l2_stream_4m": {
+          "elements": 4194304,
+          "iters": 1,
+          "poly_ms": 0.014761599898338317,
+          "sfu_ms": 0.021932800610860188,
+          "speedup": 1.4858010487961484,
+          "poly_gelem_s": 284.13613896093636,
+          "sfu_gelem_s": 191.23431040188999
+        }
+      },
+      "scaling_64_over_32": {
+        "poly": 1.8316068877933922,
+        "sfu": 1.979776109047026
+      }
+    },
+    {
+      "kernel": "sigmoid_bf16_d3_offset",
+      "baseline": "sfu_sigmoid_bf16",
+      "workload": "bf16_sigmoid_mixed",
+      "feedback_mask": "0x803f803f",
+      "label": "BF16 sigmoid D3 lop3 (3 FMAs, in-domain)",
+      "regimes": {
+        "register_32x": {
+          "elements": 4194304,
+          "iters": 32,
+          "poly_ms": 0.11533759832382202,
+          "sfu_ms": 0.22056639194488525,
+          "speedup": 1.9123546454090599,
+          "poly_gelem_s": 1163.694492954241,
+          "sfu_gelem_s": 608.5139572557276
+        },
+        "register_64x": {
+          "elements": 4194304,
+          "iters": 64,
+          "poly_ms": 0.26940159797668456,
+          "sfu_ms": 0.39021759033203124,
+          "speedup": 1.448460563199045,
+          "poly_gelem_s": 996.4137481591026,
+          "sfu_gelem_s": 687.9122383273179
+        },
+        "l2_stream_4m": {
+          "elements": 4194304,
+          "iters": 1,
+          "poly_ms": 0.018794665733973186,
+          "sfu_ms": 0.01772159934043884,
+          "speedup": 0.9429058005753902,
+          "poly_gelem_s": 223.1645967727102,
+          "sfu_gelem_s": 236.67750971149854
+        }
+      },
+      "scaling_64_over_32": {
+        "poly": 2.335765629697891,
+        "sfu": 1.7691615975181665
+      }
+    },
+    {
+      "kernel": "sigmoid_bf16_d3_offset_clamped",
+      "baseline": "sfu_sigmoid_bf16",
+      "workload": "bf16_sigmoid_mixed",
+      "feedback_mask": "0x803f803f",
+      "label": "BF16 sigmoid D3 lop3 + clamp (3 FMAs)",
+      "regimes": {
+        "register_32x": {
+          "elements": 4194304,
+          "iters": 32,
+          "poly_ms": 0.13220800161361695,
+          "sfu_ms": 0.16946239471435548,
+          "speedup": 1.2817862205467407,
+          "poly_gelem_s": 1015.2012462321044,
+          "sfu_gelem_s": 792.0207207400579
+        },
+        "register_64x": {
+          "elements": 4194304,
+          "iters": 64,
+          "poly_ms": 0.25484158992767336,
+          "sfu_ms": 0.33485438823699953,
+          "speedup": 1.3139707232717965,
+          "poly_gelem_s": 1053.342415875622,
+          "sfu_gelem_s": 801.6483146997306
+        },
+        "l2_stream_4m": {
+          "elements": 4194304,
+          "iters": 1,
+          "poly_ms": 0.02164906660715739,
+          "sfu_ms": 0.026203733682632447,
+          "speedup": 1.2103863024731627,
+          "poly_gelem_s": 193.740639082025,
+          "sfu_gelem_s": 160.0651285347149
+        }
+      },
+      "scaling_64_over_32": {
+        "poly": 1.927580682086534,
+        "sfu": 1.9759805047097767
+      }
+    },
+    {
+      "kernel": "tanh_bf16_d4",
+      "baseline": "sfu_tanh_bf16",
+      "workload": "bf16_tanh_signed",
+      "feedback_mask": "0x807f807f",
+      "label": "BF16 tanh D4 (4 FMAs + cap)",
+      "regimes": {
+        "register_32x": {
+          "elements": 4194304,
+          "iters": 32,
+          "poly_ms": 0.09749760031700135,
+          "sfu_ms": 0.10064959526062012,
+          "speedup": 1.0323289489522864,
+          "poly_gelem_s": 1376.6259637530331,
+          "sfu_gelem_s": 1333.514830859073
+        },
+        "register_64x": {
+          "elements": 4194304,
+          "iters": 64,
+          "poly_ms": 0.1858240008354187,
+          "sfu_ms": 0.22690880298614502,
+          "speedup": 1.2210952404749613,
+          "poly_gelem_s": 1444.5682731680552,
+          "sfu_gelem_s": 1183.0103216241926
+        },
+        "l2_stream_4m": {
+          "elements": 4194304,
+          "iters": 1,
+          "poly_ms": 0.021690666675567627,
+          "sfu_ms": 0.022639999787012737,
+          "speedup": 1.0437668941044786,
+          "poly_gelem_s": 193.36906802982065,
+          "sfu_gelem_s": 185.26077912801176
+        }
+      },
+      "scaling_64_over_32": {
+        "poly": 1.9059340971596739,
+        "sfu": 2.2544432732053394
+      }
+    },
+    {
+      "kernel": "sin_bf16_d4_estrin",
+      "baseline": "sfu_sin_bf16",
+      "workload": "bf16_sin_pos",
+      "feedback_mask": "0x007f007f",
+      "label": "BF16 sin D4 Estrin (5 packed FMAs, depth 3)",
+      "regimes": {
+        "register_32x": {
+          "elements": 4194304,
+          "iters": 32,
+          "poly_ms": 0.06234560012817383,
+          "sfu_ms": 0.10292479991912842,
+          "speedup": 1.6508751172100267,
+          "poly_gelem_s": 2152.8019254617348,
+          "sfu_gelem_s": 1304.0368123664998
+        },
+        "register_64x": {
+          "elements": 4194304,
+          "iters": 64,
+          "poly_ms": 0.11703679561614991,
+          "sfu_ms": 0.16449600458145142,
+          "speedup": 1.4055067358555793,
+          "poly_gelem_s": 2293.598817250586,
+          "sfu_gelem_s": 1631.8661154294614
+        },
+        "l2_stream_4m": {
+          "elements": 4194304,
+          "iters": 1,
+          "poly_ms": 0.01686613361040751,
+          "sfu_ms": 0.016642133394877117,
+          "speedup": 0.9867189350740011,
+          "poly_gelem_s": 248.6820095752022,
+          "sfu_gelem_s": 252.02922609015476
+        }
+      },
+      "scaling_64_over_32": {
+        "poly": 1.8772262256765295,
+        "sfu": 1.5982154418633956
+      }
+    }
+  ]
+}

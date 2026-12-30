@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/fma-exact"]
+resolver = "3"

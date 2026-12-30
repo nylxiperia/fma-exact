@@ -1,0 +1,921 @@
+{
+  "phase": 2,
+  "track": 1,
+  "objective": "Maximum absolute error over native domain encodings. Monotone means zero adjacent decreases.",
+  "sigmoid": {
+    "free_offset": {
+      "winner": {
+        "bits": [
+          "0x3e91",
+          "0xbd62",
+          "0x3b63",
+          "0x3e7c",
+          "0x3dbb",
+          "0xbc06"
+        ],
+        "error": 0.009156047817423718,
+        "error_arb": "0.00915604781742371780534568",
+        "decreases": 0,
+        "worst_input": "0x3fe5"
+      },
+      "split": 2.25,
+      "samples": 33154,
+      "optimization": {
+        "op": "opt",
+        "budget_ms": 30000,
+        "wall_s": 1.551331,
+        "status": "DONE",
+        "nodes": 1485122,
+        "radius": null,
+        "centers": [
+          [
+            "0x3e00",
+            "0x0000",
+            "0x0000",
+            "0x3f00",
+            "0x0000",
+            "0x0000"
+          ]
+        ],
+        "result": {
+          "bits": [
+            "0x3e91",
+            "0xbd62",
+            "0x3b63",
+            "0x3e7c",
+            "0x3dbb",
+            "0xbc06"
+          ],
+          "error": 0.009156047817423718,
+          "error_arb": "0.00915604781742371780534568",
+          "decreases": 0,
+          "worst_input": "0x3fe5"
+        }
+      },
+      "proof_at_split": {
+        "op": "prove",
+        "budget_ms": 30000,
+        "wall_s": 0.369513,
+        "status": "UNSAT",
+        "nodes": 278078,
+        "radius": null,
+        "centers": [
+          [
+            "0x3e91",
+            "0xbd62",
+            "0x3b63",
+            "0x3e7c",
+            "0x3dbb",
+            "0xbc06"
+          ]
+        ]
+      },
+      "split_cut": "0x400a",
+      "nonempty_splits": 16576,
+      "status": "PROVEN_GLOBAL_OPTIMAL",
+      "complement_failures": 752,
+      "complement_max_gap": 0.001953125,
+      "scope": "Minimum over all finite BF16 coefficients and all nonempty magnitude splits in the mixed schedule, plus independent signed cubics split at zero.",
+      "worst_output": "0x3f59"
+    },
+    "signed_cubic": {
+      "winner": {
+        "bits": [
+          "0x3ee6",
+          "0x3e0c",
+          "0x3c55",
+          "0x3a4f",
+          "0x3f0a",
+          "0x3e68",
+          "0xbd31",
+          "0x3b52"
+        ],
+        "error": 0.10419950226994347,
+        "error_arb": "0.104199502269943474421028",
+        "decreases": 0,
+        "worst_input": "0xc00c"
+      },
+      "split": 0,
+      "samples": 33154,
+      "radius": 96,
+      "status": "PROVEN_OPTIMAL_IN_BOX",
+      "negative_side_proof": {
+        "op": "prove",
+        "budget_ms": 30000,
+        "wall_s": 1.188366,
+        "status": "UNSAT",
+        "nodes": 516407,
+        "radius": 96,
+        "centers": [
+          [
+            "0xbee6",
+            "0x3e0c",
+            "0xbc55",
+            "0x3a4f"
+          ]
+        ]
+      },
+      "global_negative_attempt": {
+        "status": "TIMEOUT",
+        "nodes": 30174374,
+        "budget_ms": 90000,
+        "wall_s": 90.01018,
+        "threads": 8
+      },
+      "scope": "Radius 96 about the four negative-side coefficients, arbitrary positive side. Joint certificate excludes strict improvement over the free-offset winner globally."
+    },
+    "phase1": [
+      {
+        "monotone": false,
+        "split": null,
+        "winner": {
+          "bits": [
+            "0x3e90",
+            "0xbd5c",
+            "0x3b62"
+          ],
+          "error": 0.008064471299374428,
+          "error_arb": "0.00806447129937442809514483",
+          "decreases": 120,
+          "worst_input": "0x406e"
+        },
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "monotone": true,
+        "split": null,
+        "winner": {
+          "bits": [
+            "0x3e1a",
+            "0xbc47",
+            "0x3a18"
+          ],
+          "error": 0.12625362467820933,
+          "error_arb": "0.126253624678209334419676",
+          "decreases": 0,
+          "worst_input": "0x3ff6"
+        },
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "monotone": true,
+        "split": 2.25,
+        "winner": {
+          "bits": [
+            "0x3dc6",
+            "0x3d45",
+            "0xbc80",
+            "0x3e1a",
+            "0xbc47",
+            "0x3a18"
+          ],
+          "error": 0.12230466710734697,
+          "error_arb": "0.122304667107346963554567",
+          "decreases": 0,
+          "worst_input": "0xc00b"
+        },
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      }
+    ],
+    "fixed_split_proofs": [
+      {
+        "split": 1.5,
+        "winner": {
+          "bits": [
+            "0x3e4d",
+            "0x3c22",
+            "0xba97",
+            "0x3e6d",
+            "0x3dab",
+            "0xbbc1"
+          ],
+          "error": 0.026279533350220166,
+          "error_arb": "0.0262795333502201654951408",
+          "decreases": 0,
+          "worst_input": "0x403a"
+        },
+        "attempt": {
+          "op": "prove",
+          "budget_ms": 3000,
+          "wall_s": 0.205377,
+          "status": "UNSAT",
+          "nodes": 64173,
+          "radius": null,
+          "centers": [
+            [
+              "0x3e4d",
+              "0x3c22",
+              "0xba97",
+              "0x3e6d",
+              "0x3dab",
+              "0xbbc1"
+            ]
+          ]
+        },
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "split": 1.75,
+        "winner": {
+          "bits": [
+            "0x3e56",
+            "0x3ca5",
+            "0xbc6c",
+            "0x3e75",
+            "0x3db2",
+            "0xbbe8"
+          ],
+          "error": 0.019134201236093232,
+          "error_arb": "0.0191342012360932306021738",
+          "decreases": 0,
+          "worst_input": "0x4046"
+        },
+        "attempt": {
+          "op": "prove",
+          "budget_ms": 3000,
+          "wall_s": 0.087176,
+          "status": "UNSAT",
+          "nodes": 25302,
+          "radius": null,
+          "centers": [
+            [
+              "0x3e56",
+              "0x3ca5",
+              "0xbc6c",
+              "0x3e75",
+              "0x3db2",
+              "0xbbe8"
+            ]
+          ]
+        },
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "split": 2,
+        "winner": {
+          "bits": [
+            "0x3e78",
+            "0xbb14",
+            "0xbc52",
+            "0x3e70",
+            "0x3dc3",
+            "0xbc0a"
+          ],
+          "error": 0.010668850137053622,
+          "error_arb": "0.0106688501370536232606364",
+          "decreases": 0,
+          "worst_input": "0x4045"
+        },
+        "attempt": {
+          "op": "prove",
+          "budget_ms": 3000,
+          "wall_s": 0.018958,
+          "status": "UNSAT",
+          "nodes": 2328,
+          "radius": null,
+          "centers": [
+            [
+              "0x3e78",
+              "0xbb14",
+              "0xbc52",
+              "0x3e70",
+              "0x3dc3",
+              "0xbc0a"
+            ]
+          ]
+        },
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "split": 2.25,
+        "winner": {
+          "bits": [
+            "0x3e91",
+            "0xbd62",
+            "0x3b63",
+            "0x3e7c",
+            "0x3dbb",
+            "0xbc06"
+          ],
+          "error": 0.009156047817423718,
+          "error_arb": "0.00915604781742371780534568",
+          "decreases": 0,
+          "worst_input": "0x3fe5"
+        },
+        "attempt": {
+          "op": "prove",
+          "budget_ms": 3000,
+          "wall_s": 0.371257,
+          "status": "UNSAT",
+          "nodes": 278096,
+          "radius": null,
+          "centers": [
+            [
+              "0x3e91",
+              "0xbd62",
+              "0x3b63",
+              "0x3e7c",
+              "0x3dbb",
+              "0xbc06"
+            ]
+          ]
+        },
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "split": 2.5,
+        "winner": {
+          "bits": [
+            "0x3e91",
+            "0xbd62",
+            "0x3b63",
+            "0x3e9e",
+            "0x3d7b",
+            "0xbb9c"
+          ],
+          "error": 0.009156047817423718,
+          "error_arb": "0.00915604781742371780534568",
+          "decreases": 0,
+          "worst_input": "0x3fe5"
+        },
+        "attempt": {
+          "op": "prove",
+          "budget_ms": 3000,
+          "wall_s": 0.141284,
+          "status": "UNSAT",
+          "nodes": 106157,
+          "radius": null,
+          "centers": [
+            [
+              "0x3e91",
+              "0xbd62",
+              "0x3b63",
+              "0x3e9e",
+              "0x3d7b",
+              "0xbb9c"
+            ]
+          ]
+        },
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "split": 2.75,
+        "winner": {
+          "bits": [
+            "0x3e94",
+            "0xbd87",
+            "0x3be2",
+            "0x3ede",
+            "0x3b31",
+            "0x3adb"
+          ],
+          "error": 0.013609577977882445,
+          "error_arb": "0.0136095779778824440597291",
+          "decreases": 0,
+          "worst_input": "0x4000"
+        },
+        "attempt": {
+          "op": "prove",
+          "budget_ms": 3000,
+          "wall_s": 0.311079,
+          "status": "UNSAT",
+          "nodes": 231689,
+          "radius": null,
+          "centers": [
+            [
+              "0x3e94",
+              "0xbd87",
+              "0x3be2",
+              "0x3ede",
+              "0x3b31",
+              "0x3adb"
+            ]
+          ]
+        },
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "split": 3,
+        "winner": {
+          "bits": [
+            "0x3e6e",
+            "0xbd2d",
+            "0x3bd7",
+            "0x3ef0",
+            "0x3b8d",
+            "0x3aa8"
+          ],
+          "error": 0.04413697619364366,
+          "error_arb": "0.0441369761936436596072172",
+          "decreases": 0,
+          "worst_input": "0x3fc0"
+        },
+        "attempt": {
+          "op": "prove",
+          "budget_ms": 3000,
+          "wall_s": 2.23078,
+          "status": "UNSAT",
+          "nodes": 1648972,
+          "radius": null,
+          "centers": [
+            [
+              "0x3e6e",
+              "0xbd2d",
+              "0x3bd7",
+              "0x3ef0",
+              "0x3b8d",
+              "0x3aa8"
+            ]
+          ]
+        },
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "split": 3.5,
+        "winner": {
+          "bits": [
+            "0x3e42",
+            "0xbcb2",
+            "0x3b5b",
+            "0x3ef6",
+            "0x3c97",
+            "0xba29"
+          ],
+          "error": 0.0727050463569015,
+          "error_arb": "0.0727050463569015062062206",
+          "decreases": 0,
+          "worst_input": "0x3fb4"
+        },
+        "attempt": {
+          "op": "prove",
+          "budget_ms": 3000,
+          "wall_s": 1.781018,
+          "status": "UNSAT",
+          "nodes": 598154,
+          "radius": null,
+          "centers": [
+            [
+              "0x3e42",
+              "0xbcb2",
+              "0x3b5b",
+              "0x3ef6",
+              "0x3c97",
+              "0xba29"
+            ]
+          ]
+        },
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      }
+    ]
+  },
+  "certification": {
+    "certificates": [
+      {
+        "file": "cos_bf16_d3_horner.cert",
+        "task": "cos_bf16_d3_horner",
+        "bytes": 236590,
+        "leaves": 144984,
+        "forward": 144984,
+        "conflicts": 0,
+        "error": "0.00406334274663401819570477",
+        "seconds": 1.813,
+        "bits": [
+          "0x3f80",
+          "0x3cd5",
+          "0xbf19",
+          "0x3de4"
+        ],
+        "worst_input": "0x3fb5",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "exp2_bf16_d2_horner.cert",
+        "task": "exp2_bf16_d2_horner",
+        "bytes": 1629,
+        "leaves": 627,
+        "forward": 627,
+        "conflicts": 0,
+        "error": "0.00668739817116108990948302",
+        "seconds": 0.1216,
+        "bits": [
+          "0x3f2a",
+          "0x3ea9"
+        ],
+        "worst_input": "0x3e5f",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "exp2_bf16_d3_horner.cert",
+        "task": "exp2_bf16_d3_horner",
+        "bytes": 27459,
+        "leaves": 12113,
+        "forward": 12113,
+        "conflicts": 0,
+        "error": "0.00495097406355477353997581",
+        "seconds": 0.2785,
+        "bits": [
+          "0x3f31",
+          "0x3e75",
+          "0x3d8b"
+        ],
+        "worst_input": "0x3f53",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "exp2_e4m3_d2_horner.cert",
+        "task": "exp2_e4m3_d2_horner",
+        "bytes": 303,
+        "leaves": 87,
+        "forward": 87,
+        "conflicts": 0,
+        "error": "0.0613772272892620809505677",
+        "seconds": 0.0019,
+        "bits": [
+          "0x33",
+          "0x29"
+        ],
+        "worst_input": "0x1b",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "exp2_e4m3_d3_horner.cert",
+        "task": "exp2_e4m3_d3_horner",
+        "bytes": 1904,
+        "leaves": 856,
+        "forward": 856,
+        "conflicts": 0,
+        "error": "0.0613772272892620809505677",
+        "seconds": 0.0077,
+        "bits": [
+          "0x33",
+          "0x27",
+          "0x12"
+        ],
+        "worst_input": "0x1b",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "exp2_e5m2_d2_horner.cert",
+        "task": "exp2_e5m2_d2_horner",
+        "bytes": 357,
+        "leaves": 112,
+        "forward": 112,
+        "conflicts": 0,
+        "error": "0.114386742595892536308813",
+        "seconds": 0.0018,
+        "bits": [
+          "0x3a",
+          "0x2e"
+        ],
+        "worst_input": "0x31",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "exp2_fp16_d2_horner.cert",
+        "task": "exp2_fp16_d2_horner",
+        "bytes": 615,
+        "leaves": 194,
+        "forward": 194,
+        "conflicts": 0,
+        "error": "0.00352946750530150472056732",
+        "seconds": 0.1053,
+        "bits": [
+          "0x394b",
+          "0x355c"
+        ],
+        "worst_input": "0x3bfe",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "exp2_fp16_d3_horner.cert",
+        "task": "exp2_fp16_d3_horner",
+        "bytes": 9400,
+        "leaves": 4013,
+        "forward": 4013,
+        "conflicts": 0,
+        "error": "0.000701194560274122604716094",
+        "seconds": 0.1721,
+        "bits": [
+          "0x3992",
+          "0x332b",
+          "0x2d18"
+        ],
+        "worst_input": "0x3b6b",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "rsqrt_bf16_d2_estrin.cert",
+        "task": "rsqrt_bf16_d2_estrin",
+        "bytes": 64236,
+        "leaves": 28116,
+        "forward": 28116,
+        "conflicts": 0,
+        "error": "0.0201822100854131566777891",
+        "seconds": 0.2964,
+        "bits": [
+          "0x3fae",
+          "0xbee0",
+          "0x3d69"
+        ],
+        "worst_input": "0x403a",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "rsqrt_bf16_d2_horner.cert",
+        "task": "rsqrt_bf16_d2_horner",
+        "bytes": 56107,
+        "leaves": 24613,
+        "forward": 24613,
+        "conflicts": 0,
+        "error": "0.0203764978320086914677810",
+        "seconds": 0.2468,
+        "bits": [
+          "0x3fad",
+          "0xbeda",
+          "0x3d5e"
+        ],
+        "worst_input": "0x3fca",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "rsqrt_bf16_d3_estrin.cert",
+        "task": "rsqrt_bf16_d3_estrin",
+        "bytes": 4181617,
+        "leaves": 2503956,
+        "forward": 2503956,
+        "conflicts": 0,
+        "error": "0.00991586538461538461538462",
+        "seconds": 22.377,
+        "bits": [
+          "0x3fc4",
+          "0xbf34",
+          "0x3e37",
+          "0xbc8a"
+        ],
+        "worst_input": "0x4029",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "rsqrt_bf16_d3_horner.cert",
+        "task": "rsqrt_bf16_d3_horner",
+        "bytes": 6020337,
+        "leaves": 3622375,
+        "forward": 3622375,
+        "conflicts": 0,
+        "error": "0.00977714411052684619310743",
+        "seconds": 30.56,
+        "bits": [
+          "0x3fca",
+          "0xbf46",
+          "0x3e58",
+          "0xbcaf"
+        ],
+        "worst_input": "0x407e",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "sigmoid_fwd_bf16_d3_horner.cert",
+        "task": "sigmoid_fwd_bf16_d3_horner",
+        "bytes": 26828,
+        "leaves": 11642,
+        "forward": 11642,
+        "conflicts": 0,
+        "error": "0.00806447129937442809514483",
+        "seconds": 0.4369,
+        "bits": [
+          "0x3e90",
+          "0xbd5c",
+          "0x3b62"
+        ],
+        "worst_input": "0x406e",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "sigmoid_fwd_bf16_d3_horner_mono.cert",
+        "task": "sigmoid_fwd_bf16_d3_horner_mono",
+        "bytes": 5486082,
+        "leaves": 3411738,
+        "forward": 225742,
+        "conflicts": 3185996,
+        "error": "0.126253624678209334419676",
+        "seconds": 23.5343,
+        "bits": [
+          "0x3e1a",
+          "0xbc47",
+          "0x3a18"
+        ],
+        "worst_input": "0x3ff6",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "sigmoid_fwd_bf16_d3_offset.cert",
+        "task": "sigmoid_fwd_bf16_d3_offset",
+        "bytes": 684917,
+        "leaves": 353026,
+        "forward": 245526,
+        "conflicts": 107500,
+        "error": "0.00915604781742371780534568",
+        "seconds": 4.1753,
+        "bits": [
+          "0x3e91",
+          "0xbd62",
+          "0x3b63",
+          "0x3e7c",
+          "0x3dbb",
+          "0xbc06"
+        ],
+        "worst_input": "0x3fe5",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "sin_bf16_d3_horner.cert",
+        "task": "sin_bf16_d3_horner",
+        "bytes": 1064426,
+        "leaves": 614534,
+        "forward": 614534,
+        "conflicts": 0,
+        "error": "0.00401529716795960140359639",
+        "seconds": 6.7613,
+        "bits": [
+          "0xb8ff",
+          "0x3f83",
+          "0xbd8d",
+          "0xbde9"
+        ],
+        "worst_input": "0x3fab",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "tanh_fwd_bf16_d3_horner.cert",
+        "task": "tanh_fwd_bf16_d3_horner",
+        "bytes": 46321,
+        "leaves": 21460,
+        "forward": 21460,
+        "conflicts": 0,
+        "error": "0.0142259993564186688393529",
+        "seconds": 0.4506,
+        "bits": [
+          "0x3f91",
+          "0xbee1",
+          "0x3d6c"
+        ],
+        "worst_input": "0x3f76",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      },
+      {
+        "file": "tanh_fwd_bf16_d4_horner.cert",
+        "task": "tanh_fwd_bf16_d4_horner",
+        "bytes": 4863524,
+        "leaves": 3054041,
+        "forward": 3054041,
+        "conflicts": 0,
+        "error": "0.0101633852472320340761871",
+        "seconds": 27.4065,
+        "bits": [
+          "0x3f8d",
+          "0xbeb5",
+          "0xbb33",
+          "0x3c4b"
+        ],
+        "worst_input": "0x3fcb",
+        "status": "PROVEN_GLOBAL_OPTIMAL"
+      }
+    ],
+    "wall_s": 31.2347,
+    "leaves": 13808487,
+    "forward": 10514991,
+    "conflicts": 3293496,
+    "bytes": 22772652,
+    "verified": 18,
+    "status": "PASS",
+    "workers": 6,
+    "invalid_streams_rejected": 6
+  },
+  "hardware": {
+    "device": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "sm": "sm_120",
+    "cuda_driver": 13050,
+    "ptx_targets": [
+      "sm_80",
+      "sm_90",
+      "sm_120"
+    ],
+    "kernels": [
+      {
+        "kernel": "exp2_bf16_d2",
+        "inputs": 16256,
+        "mismatches": 0,
+        "bits": [
+          "0x3f2a",
+          "0x3ea9"
+        ]
+      },
+      {
+        "kernel": "exp2_bf16_d3",
+        "inputs": 16256,
+        "mismatches": 0,
+        "bits": [
+          "0x3f31",
+          "0x3e75",
+          "0x3d8b"
+        ]
+      },
+      {
+        "kernel": "exp2_fp16_d3",
+        "inputs": 15360,
+        "mismatches": 0,
+        "bits": [
+          "0x3992",
+          "0x332b",
+          "0x2d18"
+        ]
+      },
+      {
+        "kernel": "tanh_bf16_d4",
+        "inputs": 32866,
+        "mismatches": 0,
+        "bits": [
+          "0x3f8d",
+          "0xbeb5",
+          "0xbb33",
+          "0x3c4b"
+        ]
+      },
+      {
+        "kernel": "sigmoid_bf16_d3",
+        "inputs": 33154,
+        "mismatches": 0,
+        "bits": [
+          "0x3e90",
+          "0xbd5c",
+          "0x3b62"
+        ]
+      },
+      {
+        "kernel": "sigmoid_bf16_d3_mono",
+        "inputs": 33154,
+        "mismatches": 0,
+        "bits": [
+          "0x3e1a",
+          "0xbc47",
+          "0x3a18"
+        ]
+      },
+      {
+        "kernel": "sin_bf16_d4_estrin",
+        "inputs": 16330,
+        "mismatches": 0,
+        "bits": [
+          "0x3ad6",
+          "0x3f80",
+          "0x3bfe",
+          "0xbe47",
+          "0x3cde"
+        ]
+      },
+      {
+        "kernel": "sigmoid_bf16_d3_offset",
+        "inputs": 33154,
+        "mismatches": 0,
+        "bits": [
+          "0x3e91",
+          "0xbd62",
+          "0x3b63",
+          "0x3e7c",
+          "0x3dbb",
+          "0xbc06"
+        ]
+      },
+      {
+        "kernel": "sigmoid_bf16_d3_signed",
+        "inputs": 33154,
+        "mismatches": 0,
+        "bits": [
+          "0x3ee6",
+          "0x3e0c",
+          "0x3c55",
+          "0x3a4f",
+          "0x3f0a",
+          "0x3e68",
+          "0xbd31",
+          "0x3b52"
+        ]
+      }
+    ],
+    "seconds": 3.3297,
+    "inputs_per_target": 229684,
+    "triton": "Python syntax checked only",
+    "status": "PASS",
+    "comparisons": 689052
+  },
+  "regression": {
+    "cargo_test_release_passed": 9,
+    "verify_all": [
+      "bf16: 100000/100000 rational FMAs + 512 special cases",
+      "fp16: 100000/100000 rational FMAs + 512 special cases",
+      "e4m3: 100000/100000 rational FMAs + 512 special cases",
+      "e5m2: 100000/100000 rational FMAs + 512 special cases",
+      "PASS: 67 rows, 167 tuples, 4194154 native output encodings, 14.304 s"
+    ]
+  }
+}

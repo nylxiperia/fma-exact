@@ -1,0 +1,3 @@
+results/certs/*.cert binary
+generated/*.ptx text eol=lf
+generated/triton_kernels.py text eol=lf
