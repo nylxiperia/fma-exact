@@ -228,6 +228,7 @@ To enable drop-in kernel reproduction, @tab-hex lists winning native bit encodin
   table(
     columns: (auto, auto, auto, auto, auto),
     align: (left, center, left, right, left),
+    inset: (x: 5pt, y: 2.6pt),
     [*Benchmark*], [*Fmt*], [*Schedule*], [*Max Err.*], [*Certified Hex Coefficients*],
     [`exp2` D2], [BF16], [Horner], [0.006687], [`0x3f2a 0x3ea9`],
     [`exp2` D3], [BF16], [Horner], [0.004951], [`0x3f31 0x3e75 0x3d8b`],
