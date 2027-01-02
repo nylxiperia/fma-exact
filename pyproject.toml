@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "Globally certified discrete synthesis of native low-precision FMA polynomial programs (BF16, FP16, OCP FP8)"
 readme = "README.md"
 license = { text = "MIT" }
-authors = [{ name = "Yifan Zhang" }]
+authors = [{ name = "Nylxi" }]
 requires-python = ">=3.9"
 keywords = [
     "floating-point",
