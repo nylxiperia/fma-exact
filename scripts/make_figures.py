@@ -324,9 +324,85 @@ def fig4_rtx5070_bench():
     plt.close(fig)
 
 
+def fig5_b200_packed_sfu():
+    b200_path = ROOT / "results" / "b200_benchmarks.json"
+    if not b200_path.exists():
+        return
+    b200 = json.loads(b200_path.read_text(encoding="utf-8"))
+    bms = {r["kernel"]: r for r in b200["part2_ptx"]["microbench"]}
+    acc = {r["kernel"]: r for r in b200["part2_ptx"]["accuracy"]}
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.2, 3.15), gridspec_kw={"width_ratios": [1.35, 1.0]})
+    fig.set_constrained_layout_pads(w_pad=0.14)
+
+    order = [
+        ("exp2_bf16_d2", "exp2 BF16 D2\n(2 FMAs)"),
+        ("sigmoid_bf16_d3", "sigmoid BF16 D3\n(3 FMAs, free)"),
+        ("exp2_fp16_d3", "exp2 FP16 D3\n(3 FMAs)"),
+        ("exp2_bf16_d3", "exp2 BF16 D3\n(3 FMAs)"),
+        ("swish_bf16_d3", "swish BF16 D3\n(4 FMAs)"),
+        ("tanh_bf16_d4", "tanh BF16 D4\n(4 FMAs + cap)"),
+        ("sigmoid_bf16_d3_offset_setge", "sigmoid D3 lop3\n(0 decr., set.ge)"),
+    ]
+    y = np.arange(len(order))
+    h = 0.27
+    poly_t = [bms[k]["reg_64x"]["poly_telem_s"] for k, _ in order]
+    psfu_t = [bms[k]["reg_64x"]["packed_sfu_telem_s"] for k, _ in order]
+    sfu_t = [bms[k]["reg_64x"]["fp32_sfu_telem_s"] for k, _ in order]
+    sp_psfu = [bms[k]["reg_64x"]["speedup_vs_packed_sfu"] for k, _ in order]
+
+    b1 = ax1.barh(y - h, poly_t, height=h, color=BLUE, edgecolor=DARK, linewidth=0.4, label="FMA-Exact PTX")
+    ax1.barh(y, psfu_t, height=h, color=ORANGE, edgecolor=DARK, linewidth=0.4, hatch="//", label="Packed HW SFU (bf16x2/f16x2)")
+    ax1.barh(y + h, sfu_t, height=h, color=GRAY, edgecolor=DARK, linewidth=0.4, label="FP32 scalar SFU")
+
+    for bar, v, sp in zip(b1, poly_t, sp_psfu):
+        col = BLUE if sp >= 1.0 else RED
+        ax1.text(v + 0.22, bar.get_y() + bar.get_height() / 2, f"{v:.1f} T/s ({sp:.2f}\u00d7)",
+                 va="center", ha="left", fontsize=6.5, fontweight="bold", color=col)
+
+    ax1.set_yticks(y)
+    ax1.set_yticklabels([lbl for _, lbl in order], fontsize=6.8)
+    ax1.invert_yaxis()
+    ax1.set_xlim(0, 21.8)
+    ax1.set_xlabel("Register-resident throughput (Tera-elements / s)")
+    ax1.set_title("(a) NVIDIA B200 (sm_100): vs Packed HW SFU", fontsize=9.0)
+    ax1.grid(True, axis="x", color="#e5e7eb", linewidth=0.6)
+    ax1.grid(False, axis="y")
+    ax1.legend(loc="lower right", fontsize=6.3)
+
+    # Panel (b): exp2 hardware accuracy ratio vs packed hardware ex2.approx (lower is better!)
+    exp_items = [
+        ("BF16 exp2 D2\n(3.43\u00d7 faster)", acc["exp2_bf16_d2"]["max_abs_err"] / acc["psfu_exp2_bf16"]["max_abs_err"], acc["exp2_bf16_d2"]["max_abs_err"], acc["psfu_exp2_bf16"]["max_abs_err"]),
+        ("BF16 exp2 D3\n(2.35\u00d7 faster)", acc["exp2_bf16_d3"]["max_abs_err"] / acc["psfu_exp2_bf16"]["max_abs_err"], acc["exp2_bf16_d3"]["max_abs_err"], acc["psfu_exp2_bf16"]["max_abs_err"]),
+        ("FP16 exp2 D3\n(2.36\u00d7 faster)", acc["exp2_fp16_d3"]["max_abs_err"] / acc["psfu_exp2_fp16"]["max_abs_err"], acc["exp2_fp16_d3"]["max_abs_err"], acc["psfu_exp2_fp16"]["max_abs_err"]),
+    ]
+    x2 = np.arange(len(exp_items))
+    w2 = 0.34
+    ax2.bar(x2 - w2 / 2, [1.0] * len(exp_items), width=w2, color=ORANGE, edgecolor=DARK, linewidth=0.4, hatch="//", label="HW ex2.approx (1.00\u00d7)")
+    bars2 = ax2.bar(x2 + w2 / 2, [it[1] for it in exp_items], width=w2, color=BLUE, edgecolor=DARK, linewidth=0.4, label="FMA-Exact (0 decr.)")
+    ax2.axhline(1.0, color=DARK, linestyle="--", linewidth=0.8)
+    for bar, it in zip(bars2, exp_items):
+        drop = (1.0 - it[1]) * 100.0
+        ax2.text(bar.get_x() + bar.get_width() / 2 + 0.04, it[1] + 0.025, f"-{drop:.1f}%",
+                 ha="center", va="bottom", fontsize=6.4, fontweight="bold", color=BLUE)
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels([it[0] for it in exp_items], fontsize=6.6)
+    ax2.set_ylim(0, 1.34)
+    ax2.set_ylabel("Max abs error / HW ex2.approx")
+    ax2.set_title("(b) B200 exp2: lower error & faster", fontsize=9.0)
+    ax2.grid(True, axis="y", color="#e5e7eb", linewidth=0.6)
+    ax2.grid(False, axis="x")
+    ax2.legend(loc="upper center", ncol=1, fontsize=6.4, frameon=True, facecolor="white", framealpha=0.92, edgecolor="#e5e7eb")
+
+    fig.savefig(FIG_DIR / "fig5_b200_packed_sfu.pdf")
+    fig.savefig(FIG_DIR / "fig5_b200_packed_sfu.png", dpi=300)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     fig1_sollya_blowup()
     fig2_sigmoid_cliff()
     fig3_schedules_certs()
     fig4_rtx5070_bench()
-    print("Generated 4 figures in", FIG_DIR)
+    fig5_b200_packed_sfu()
+    print("Generated figures in", FIG_DIR)
