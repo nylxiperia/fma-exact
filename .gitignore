@@ -1,16 +1,42 @@
+# Rust
 target/
+**/*.rs.bk
+*.pdb
+
+# Python
 .venv/
+build/
 dist/
+*.egg-info/
+.eggs/
 __pycache__/
-*.pyc
+*.py[cod]
 *.pyd
 *.so
 *.whl
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Lean 4
+/lean/.lake/
+/lean/.beam/
+
+# Local data & scratch
+data/*.bin
+data/*.arb
+scratch/
+
+# Editor, OS, env & temp
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-data/*.bin
-data/*.arb
+desktop.ini
+.env
+.env.*
+!.env.example
+*.log
 *.tmp

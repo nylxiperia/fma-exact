@@ -1,5 +1,10 @@
 # FMA-Exact
 
+[![CI](https://github.com/nylxiperia/fma-exact/actions/workflows/ci.yml/badge.svg)](https://github.com/nylxiperia/fma-exact/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/fma-exact.svg)](https://pypi.org/project/fma-exact/)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://pypi.org/project/fma-exact/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/nylxiperia/fma-exact/blob/main/LICENSE)
+
 Exact, intermediate-rounding-aware synthesis and certification of discrete low-precision FMA polynomial programs (`BF16`, `FP16`, OCP `FP8 E4M3` and `E5M2`) under round-to-nearest-ties-to-even at every arithmetic instruction. A dependency-free Rust core evaluates, contracts, and searches Horner, Estrin, and branch-free `lop3` schedules; Python provides 80-decimal-digit Arb reference enclosures, independent rational `Fraction` replay, and a 230-line standalone certificate checker; Lean 4 formalizes the soundness of the abstract monotone certificate calculus.
 
 [Preprint PDF](paper/fma-exact.pdf) · [Phase 2 report](results/phase2_report.md) · [Phase 2 JSON](results/phase2_summary.json) · [Proof trees](results/certs/) · [Lean 4 proofs](lean/FmaExact.lean) · [RTX 5070 microbench](results/gpu_microbench.json) · [Phase 1 tables](results/phase1_report.md) · [Proof method](docs/certification.md) · [Upstream attribution](benchmarks/reference/ATTRIBUTION.md) · [MIT License](LICENSE)
@@ -146,3 +151,7 @@ Note on regeneration scope: `scripts/run_phase2.py --search` re-runs the winning
 ## Acknowledgments & AI Assistance
 
 This project was developed with collaborative assistance from **Gemini 4 Neon** and **GPT 6.3 Astra** across SOTA gap analysis, solver and proof-tree design, Rust/Python/Lean 4 implementation, independent cross-model adversarial auditing, Blackwell PTX microbenchmarking, and manuscript preparation. All mathematical results, certificates, and releases were independently verified and approved by the author.
+
+## License
+
+MIT License — see [LICENSE](https://github.com/nylxiperia/fma-exact/blob/main/LICENSE). The unmodified upstream reference baseline in `benchmarks/reference/sollya_device_bf16.json` is redistributed under the Apache License 2.0 (see [benchmarks/reference/ATTRIBUTION.md](https://github.com/nylxiperia/fma-exact/blob/main/benchmarks/reference/ATTRIBUTION.md)).
